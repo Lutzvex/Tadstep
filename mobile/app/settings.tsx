@@ -995,7 +995,7 @@ export default function SettingsScreen() {
       >
         <KeyboardAvoidingView
           style={styles.modalOverlay}
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <Pressable
             accessibilityLabel="Close sign in sheet"
@@ -1066,7 +1066,13 @@ export default function SettingsScreen() {
             </View>
 
             {authMode === 'login' ? (
-              <>
+              <ScrollView
+                style={styles.modalLoginScroll}
+                contentContainerStyle={styles.modalLoginScrollContent}
+                keyboardShouldPersistTaps="handled"
+                automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
+                showsVerticalScrollIndicator={false}
+              >
                 <TextInput
                   accessibilityLabel="Email address"
                   value={authEmail}
@@ -1135,7 +1141,7 @@ export default function SettingsScreen() {
                     <Text style={typography.button}>Log in</Text>
                   )}
                 </Pressable>
-              </>
+              </ScrollView>
             ) : (
               <SignUpFlow
                 variant="modal"
@@ -1659,6 +1665,7 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: layout.maxContentWidth,
     maxHeight: '88%',
+    flexShrink: 1,
     backgroundColor: colors.surfacePaper,
     borderColor: colors.borderLinen,
     borderWidth: 1,
@@ -1667,6 +1674,14 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.md,
     boxShadow: shadows.elevated,
+  },
+  modalLoginScroll: {
+    flexShrink: 1,
+  },
+  modalLoginScrollContent: {
+    flexGrow: 1,
+    gap: spacing.md,
+    paddingBottom: 40,
   },
   modalHeader: {
     flexDirection: 'row',

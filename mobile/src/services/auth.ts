@@ -46,6 +46,7 @@ export interface CurrentSessionResult {
 interface ParsedFunctionError {
   message: string;
   retryAfterSeconds?: number;
+  status?: number;
 }
 
 const SERVER_UNREACHABLE_MESSAGE =
@@ -93,6 +94,43 @@ const authStorage = {
 };
 
 let supabaseClient: SupabaseClient | null = null;
+let hasWarnedMissingSupabaseConfig = false;
+
+function getMissingSupabaseEnvVars(): string[] {
+  const missing: string[] = [];
+  const url = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim() ?? '';
+  const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY?.trim() ?? '';
+  const publishableKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() ?? '';
+
+  if (!url || !url.startsWith('http')) {
+    missing.push('EXPO_PUBLIC_SUPABASE_URL');
+  }
+  if (!anonKey && !publishableKey) {
+    missing.push('EXPO_PUBLIC_SUPABASE_ANON_KEY');
+  }
+  return missing;
+}
+
+function warnMissingSupabaseConfigOnce(): void {
+  if (!__DEV__ || hasWarnedMissingSupabaseConfig) return;
+  const missing = getMissingSupabaseEnvVars();
+  if (missing.length === 0) return;
+  hasWarnedMissingSupabaseConfig = true;
+  console.warn(
+    `[Tadstep Auth] Missing or invalid mobile env vars: ${missing.join(', ')}. Restart Metro with --clear after editing mobile/.env.`
+  );
+}
+
+function logEdgeFunctionFailure(
+  functionName: string,
+  status: number | undefined,
+  message: string
+): void {
+  if (!__DEV__) return;
+  console.warn(
+    `[Tadstep Auth] Edge Function "${functionName}" failed (status=${status ?? 'network'}): ${message}`
+  );
+}
 
 function readSupabaseConfig(): { url: string; key: string } | null {
   const url = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim() ?? '';
@@ -102,6 +140,7 @@ function readSupabaseConfig(): { url: string; key: string } | null {
     '';
 
   if (!url || !key || !url.startsWith('http')) {
+    warnMissingSupabaseConfigOnce();
     return null;
   }
 
@@ -151,34 +190,57 @@ export async function extractEdgeFunctionError(
   fallback: string
 ): Promise<ParsedFunctionError> {
   if (error instanceof FunctionsHttpError) {
-    try {
-      const response =
-        typeof error.context?.clone === 'function' ? error.context.clone() : error.context;
-      const payload = (await response.json()) as {
-        error?: unknown;
-        message?: unknown;
-        retryAfterSeconds?: unknown;
-      };
-      const serverMessage =
-        typeof payload?.error === 'string'
-          ? payload.error
-          : typeof payload?.message === 'string'
-            ? payload.message
-            : undefined;
-      const retryAfterSeconds =
-        typeof payload?.retryAfterSeconds === 'number' &&
-        Number.isFinite(payload.retryAfterSeconds) &&
-        payload.retryAfterSeconds > 0
-          ? Math.ceil(payload.retryAfterSeconds)
-          : undefined;
+    const status =
+      typeof error.context?.status === 'number' ? error.context.status : undefined;
+    let rawText = '';
 
-      return {
-        message: formatAuthError(serverMessage, fallback),
-        retryAfterSeconds,
-      };
-    } catch {
-      return { message: fallback };
+    // Read the response stream exactly once so Hermes/RN fetch never throws "Body already read".
+    if (error.context && typeof error.context.text === 'function') {
+      try {
+        rawText = (await error.context.text()).trim();
+      } catch {
+        rawText = '';
+      }
     }
+
+    if (rawText.length > 0) {
+      try {
+        const payload = JSON.parse(rawText) as {
+          error?: unknown;
+          message?: unknown;
+          retryAfterSeconds?: unknown;
+        };
+        const serverMessage =
+          typeof payload?.error === 'string'
+            ? payload.error
+            : typeof payload?.message === 'string'
+              ? payload.message
+              : undefined;
+        const retryAfterSeconds =
+          typeof payload?.retryAfterSeconds === 'number' &&
+          Number.isFinite(payload.retryAfterSeconds) &&
+          payload.retryAfterSeconds > 0
+            ? Math.ceil(payload.retryAfterSeconds)
+            : undefined;
+
+        if (serverMessage && serverMessage.trim().length > 0) {
+          return {
+            message: formatAuthError(serverMessage, fallback),
+            retryAfterSeconds,
+            status,
+          };
+        }
+      } catch {
+        if (!rawText.startsWith('<') && rawText.length <= 220) {
+          return {
+            message: formatAuthError(rawText, fallback),
+            status,
+          };
+        }
+      }
+    }
+
+    return { message: fallback, status };
   }
 
   if (error instanceof FunctionsRelayError || error instanceof FunctionsFetchError) {
@@ -216,6 +278,7 @@ export async function requestSignupOtp(
 
     if (error) {
       const parsed = await extractEdgeFunctionError(error, SERVER_UNREACHABLE_MESSAGE);
+      logEdgeFunctionFailure('send-signup-otp', parsed.status, parsed.message);
       return {
         ok: false,
         message: parsed.message,
@@ -225,12 +288,14 @@ export async function requestSignupOtp(
 
     const payload = data as { ok?: unknown; expiresInSeconds?: unknown; error?: unknown } | null;
     if (!payload?.ok) {
+      const message = formatAuthError(
+        typeof payload?.error === 'string' ? payload.error : undefined,
+        SERVER_UNREACHABLE_MESSAGE
+      );
+      logEdgeFunctionFailure('send-signup-otp', 200, message);
       return {
         ok: false,
-        message: formatAuthError(
-          typeof payload?.error === 'string' ? payload.error : undefined,
-          SERVER_UNREACHABLE_MESSAGE
-        ),
+        message,
       };
     }
 
@@ -239,7 +304,9 @@ export async function requestSignupOtp(
       expiresInSeconds:
         typeof payload.expiresInSeconds === 'number' ? payload.expiresInSeconds : 600,
     };
-  } catch {
+  } catch (err) {
+    const parsed = await extractEdgeFunctionError(err, SERVER_UNREACHABLE_MESSAGE);
+    logEdgeFunctionFailure('send-signup-otp', parsed.status, parsed.message);
     return {
       ok: false,
       message: SERVER_UNREACHABLE_MESSAGE,
@@ -274,6 +341,7 @@ export async function verifySignupOtpAndCreateAccount(
         error,
         'Could not verify your code right now. Please try again.'
       );
+      logEdgeFunctionFailure('verify-signup-otp', parsed.status, parsed.message);
       return {
         ok: false,
         message: parsed.message,
@@ -282,12 +350,14 @@ export async function verifySignupOtpAndCreateAccount(
 
     const payload = data as { ok?: unknown; userId?: unknown; error?: unknown } | null;
     if (!payload?.ok) {
+      const message = formatAuthError(
+        typeof payload?.error === 'string' ? payload.error : undefined,
+        'Could not verify your code right now. Please try again.'
+      );
+      logEdgeFunctionFailure('verify-signup-otp', 200, message);
       return {
         ok: false,
-        message: formatAuthError(
-          typeof payload?.error === 'string' ? payload.error : undefined,
-          'Could not verify your code right now. Please try again.'
-        ),
+        message,
       };
     }
 
@@ -297,12 +367,14 @@ export async function verifySignupOtpAndCreateAccount(
     });
 
     if (signInError || !signInData.user) {
+      const message = formatAuthError(
+        signInError?.message,
+        'Your account was verified, but sign-in could not finish right now. Try logging in with your password.'
+      );
+      logEdgeFunctionFailure('verify-signup-otp:signInWithPassword', signInError?.status, message);
       return {
         ok: false,
-        message: formatAuthError(
-          signInError?.message,
-          'Your account was verified, but sign-in could not finish right now. Try logging in with your password.'
-        ),
+        message,
       };
     }
 
@@ -315,7 +387,9 @@ export async function verifySignupOtpAndCreateAccount(
         ...(resolvedName ? { fullName: resolvedName } : {}),
       },
     };
-  } catch {
+  } catch (err) {
+    const parsed = await extractEdgeFunctionError(err, SERVER_UNREACHABLE_MESSAGE);
+    logEdgeFunctionFailure('verify-signup-otp', parsed.status, parsed.message);
     return SERVER_UNREACHABLE_RESULT;
   }
 }

@@ -498,41 +498,41 @@ export function SignUpFlow({
         </View>
       ) : null}
 
-      {isModal ? (
-        <View style={styles.modalActions}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={primaryCtaLabel}
-            accessibilityState={{ busy: isBusy, disabled: isBusy }}
-            disabled={isBusy}
-            onPress={stage === 'details' ? handleSendCode : handleVerifyCode}
-            style={({ pressed }) => [
-              styles.primaryButton,
-              pressed ? styles.primaryButtonPressed : null,
-              isBusy ? styles.buttonDisabled : null,
-            ]}
-          >
-            {isBusy ? (
-              <ActivityIndicator size="small" color={colors.textOnSage} />
-            ) : (
-              <Text style={typography.button} maxFontSizeMultiplier={1.3}>
-                {primaryCtaLabel}
-              </Text>
-            )}
-          </Pressable>
-          {footerSlot}
-        </View>
-      ) : null}
+      <View style={styles.actionsBlock}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={primaryCtaLabel}
+          accessibilityState={{ busy: isBusy, disabled: isBusy }}
+          disabled={isBusy}
+          onPress={stage === 'details' ? handleSendCode : handleVerifyCode}
+          style={({ pressed }) => [
+            styles.primaryButton,
+            pressed ? styles.primaryButtonPressed : null,
+            isBusy ? styles.buttonDisabled : null,
+          ]}
+        >
+          {isBusy ? (
+            <ActivityIndicator size="small" color={colors.textOnSage} />
+          ) : (
+            <Text style={typography.button} maxFontSizeMultiplier={1.35}>
+              {primaryCtaLabel}
+            </Text>
+          )}
+        </Pressable>
+
+        {footerSlot}
+      </View>
     </View>
   );
 
   if (isModal) {
     return (
       <ScrollView
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
         style={styles.modalScroll}
         contentContainerStyle={styles.modalScrollContent}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
+        showsVerticalScrollIndicator={false}
       >
         {formBody}
       </ScrollView>
@@ -542,53 +542,24 @@ export function SignUpFlow({
   return (
     <KeyboardAvoidingView
       style={styles.flex}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
+        style={styles.flex}
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
+        showsVerticalScrollIndicator={false}
         contentContainerStyle={[
           styles.screenScrollContent,
-          { paddingHorizontal: horizontalPadding },
+          {
+            paddingHorizontal: horizontalPadding,
+            paddingBottom: Math.max(48, insets.bottom + 32),
+          },
         ]}
       >
         {formBody}
       </ScrollView>
-
-      <View
-        style={[
-          styles.footer,
-          {
-            paddingHorizontal: horizontalPadding,
-            paddingBottom: Math.max(insets.bottom, layout.thumbZoneBottomInset),
-          },
-        ]}
-      >
-        <View style={styles.footerInner}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={primaryCtaLabel}
-            accessibilityState={{ busy: isBusy, disabled: isBusy }}
-            disabled={isBusy}
-            onPress={stage === 'details' ? handleSendCode : handleVerifyCode}
-            style={({ pressed }) => [
-              styles.primaryButton,
-              pressed ? styles.primaryButtonPressed : null,
-              isBusy ? styles.buttonDisabled : null,
-            ]}
-          >
-            {isBusy ? (
-              <ActivityIndicator size="small" color={colors.textOnSage} />
-            ) : (
-              <Text style={typography.button} maxFontSizeMultiplier={1.35}>
-                {primaryCtaLabel}
-              </Text>
-            )}
-          </Pressable>
-
-          {footerSlot}
-        </View>
-      </View>
     </KeyboardAvoidingView>
   );
 }
@@ -600,14 +571,15 @@ const styles = StyleSheet.create({
   screenScrollContent: {
     flexGrow: 1,
     alignItems: 'center',
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.lg,
+    paddingTop: spacing.xs,
+    paddingBottom: 48,
   },
   modalScroll: {
-    maxHeight: 440,
+    flexShrink: 1,
   },
   modalScrollContent: {
-    paddingBottom: spacing.xs,
+    flexGrow: 1,
+    paddingBottom: 40,
   },
   contentColumn: {
     width: '100%',
@@ -752,21 +724,9 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     color: colors.textEspresso,
   },
-  modalActions: {
+  actionsBlock: {
     gap: spacing.sm,
     paddingTop: spacing.xs,
-  },
-  footer: {
-    paddingTop: spacing.md,
-    backgroundColor: colors.canvas,
-    borderTopColor: colors.borderLinen,
-    borderTopWidth: 1,
-    alignItems: 'center',
-  },
-  footerInner: {
-    width: '100%',
-    maxWidth: layout.maxContentWidth,
-    gap: spacing.sm,
   },
   primaryButton: {
     minHeight: 52,

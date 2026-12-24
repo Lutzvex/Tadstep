@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { ChevronLeft, Eye, EyeOff } from 'lucide-react-native';
-import { useState } from 'react';
+import { type ComponentRef, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Keyboard,
@@ -45,6 +45,7 @@ export default function LoginScreen() {
   const [focusedField, setFocusedField] = useState<'email' | 'password' | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   const horizontalPadding =
     width >= layout.tabletBreakpoint ? layout.tabletGutter : layout.screenGutter;
@@ -97,47 +98,53 @@ export default function LoginScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      >
-        <View style={[styles.topBar, { paddingHorizontal: horizontalPadding }]}>
-          <View style={styles.topBarInner}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Back to Welcome"
-              hitSlop={layout.hitSlop}
-              onPress={handleBack}
-              style={({ pressed }) => [
-                styles.backButton,
-                pressed ? styles.pressedOpacity : null,
-              ]}
-            >
-              <ChevronLeft size={20} color={colors.textEspresso} strokeWidth={1.85} />
-              <Text style={styles.backText} maxFontSizeMultiplier={1.25}>
-                Back
-              </Text>
-            </Pressable>
+      <View style={[styles.topBar, { paddingHorizontal: horizontalPadding }]}>
+        <View style={styles.topBarInner}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Back to Welcome"
+            hitSlop={layout.hitSlop}
+            onPress={handleBack}
+            style={({ pressed }) => [
+              styles.backButton,
+              pressed ? styles.pressedOpacity : null,
+            ]}
+          >
+            <ChevronLeft size={20} color={colors.textEspresso} strokeWidth={1.85} />
+            <Text style={styles.backText} maxFontSizeMultiplier={1.25}>
+              Back
+            </Text>
+          </Pressable>
 
-            <View style={styles.brandGroup}>
-              <TadstepLogo size={26} />
-              <Text style={styles.brandWordmark}>Tadstep</Text>
-            </View>
+          <View style={styles.brandGroup}>
+            <TadstepLogo size={26} />
+            <Text style={styles.brandWordmark}>Tadstep</Text>
           </View>
         </View>
+      </View>
 
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
         <ScrollView
+          style={styles.flex}
           contentInsetAdjustmentBehavior="automatic"
           keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
+          showsVerticalScrollIndicator={false}
           contentContainerStyle={[
             styles.scrollContent,
-            { paddingHorizontal: horizontalPadding },
+            {
+              paddingHorizontal: horizontalPadding,
+              paddingBottom: Math.max(48, insets.bottom + 32),
+            },
           ]}
         >
           <View style={styles.contentColumn}>
             <View style={styles.heroBlock}>
               <MascotStage mascotId={mascotId} mood="idle" size="sm" />
-              <Text style={[typography.display, styles.centeredText]}>
+              <Text style={[typography.screenTitle, styles.centeredText]}>
                 Welcome back
               </Text>
               <Text style={styles.subtitle}>
@@ -157,6 +164,7 @@ export default function LoginScreen() {
                   }}
                   onFocus={() => setFocusedField('email')}
                   onBlur={() => setFocusedField(null)}
+                  onSubmitEditing={() => passwordRef.current?.focus()}
                   placeholder="you@example.com"
                   placeholderTextColor={colors.textCocoa}
                   keyboardType="email-address"
@@ -181,6 +189,7 @@ export default function LoginScreen() {
                   ]}
                 >
                   <TextInput
+                    ref={passwordRef}
                     accessibilityLabel="Password"
                     value={password}
                     onChangeText={(text) => {
@@ -225,56 +234,46 @@ export default function LoginScreen() {
                 </View>
               ) : null}
             </View>
+
+            <View style={styles.actionsBlock}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Log in"
+                accessibilityState={{ busy: isBusy, disabled: isBusy }}
+                disabled={isBusy}
+                onPress={handleLogin}
+                style={({ pressed }) => [
+                  styles.primaryButton,
+                  pressed ? styles.primaryButtonPressed : null,
+                  isBusy ? styles.buttonDisabled : null,
+                ]}
+              >
+                {isBusy ? (
+                  <ActivityIndicator size="small" color={colors.textOnSage} />
+                ) : (
+                  <Text style={typography.button} maxFontSizeMultiplier={1.35}>
+                    Log in
+                  </Text>
+                )}
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="New here? Get started"
+                disabled={isBusy}
+                onPress={handleGoGetStarted}
+                style={({ pressed }) => [
+                  styles.secondaryLink,
+                  pressed ? styles.pressedOpacity : null,
+                ]}
+              >
+                <Text style={styles.secondaryLinkText} maxFontSizeMultiplier={1.3}>
+                  New here? Get started
+                </Text>
+              </Pressable>
+            </View>
           </View>
         </ScrollView>
-
-        <View
-          style={[
-            styles.footer,
-            {
-              paddingHorizontal: horizontalPadding,
-              paddingBottom: Math.max(insets.bottom, layout.thumbZoneBottomInset),
-            },
-          ]}
-        >
-          <View style={styles.footerInner}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Log in"
-              accessibilityState={{ busy: isBusy, disabled: isBusy }}
-              disabled={isBusy}
-              onPress={handleLogin}
-              style={({ pressed }) => [
-                styles.primaryButton,
-                pressed ? styles.primaryButtonPressed : null,
-                isBusy ? styles.buttonDisabled : null,
-              ]}
-            >
-              {isBusy ? (
-                <ActivityIndicator size="small" color={colors.textOnSage} />
-              ) : (
-                <Text style={typography.button} maxFontSizeMultiplier={1.35}>
-                  Log in
-                </Text>
-              )}
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="New here? Get started"
-              disabled={isBusy}
-              onPress={handleGoGetStarted}
-              style={({ pressed }) => [
-                styles.secondaryLink,
-                pressed ? styles.pressedOpacity : null,
-              ]}
-            >
-              <Text style={styles.secondaryLinkText} maxFontSizeMultiplier={1.3}>
-                New here? Get started
-              </Text>
-            </Pressable>
-          </View>
-        </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -331,23 +330,25 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     alignItems: 'center',
-    paddingTop: spacing.base,
-    paddingBottom: spacing.lg,
+    paddingTop: spacing.xs,
+    paddingBottom: 48,
   },
   contentColumn: {
     width: '100%',
     maxWidth: layout.maxContentWidth,
-    gap: spacing.lg,
+    gap: spacing.base,
   },
   heroBlock: {
     alignItems: 'center',
-    gap: spacing.sm + 2,
+    gap: spacing.xs + 2,
   },
   centeredText: {
     textAlign: 'center',
   },
   subtitle: {
     ...typography.body,
+    fontSize: 14,
+    lineHeight: 20,
     color: colors.textCocoa,
     textAlign: 'center',
   },
@@ -417,17 +418,9 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     color: colors.textEspresso,
   },
-  footer: {
-    paddingTop: spacing.md,
-    backgroundColor: colors.canvas,
-    borderTopColor: colors.borderLinen,
-    borderTopWidth: 1,
-    alignItems: 'center',
-  },
-  footerInner: {
-    width: '100%',
-    maxWidth: layout.maxContentWidth,
+  actionsBlock: {
     gap: spacing.sm,
+    paddingTop: spacing.xs,
   },
   primaryButton: {
     minHeight: 52,

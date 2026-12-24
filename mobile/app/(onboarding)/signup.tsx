@@ -99,14 +99,14 @@ export default function SignUpScreen() {
                 }
               }}
             />
-            <Text style={[typography.display, styles.centeredText]}>
+            <Text style={[typography.screenTitle, styles.centeredText]}>
               {stage === 'details'
                 ? `Save your plan & keep ${mascotName} safe.`
                 : 'Check your email'}
             </Text>
             <Text style={styles.subtitle}>
               {stage === 'details'
-                ? 'Keep your focus plan, tasks, and acorns synced across devices.'
+                ? 'Sync your focus plan, tasks, and acorns across devices.'
                 : 'One quick 6-digit code confirms your Tadstep account.'}
             </Text>
           </View>
@@ -172,13 +172,15 @@ const styles = StyleSheet.create({
   },
   heroBlock: {
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: spacing.xs + 2,
   },
   centeredText: {
     textAlign: 'center',
   },
   subtitle: {
     ...typography.body,
+    fontSize: 14,
+    lineHeight: 20,
     color: colors.textCocoa,
     textAlign: 'center',
   },
