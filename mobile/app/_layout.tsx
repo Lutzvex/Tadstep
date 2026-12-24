@@ -1,0 +1,88 @@
+import {
+  Fraunces_500Medium,
+  Fraunces_600SemiBold,
+} from '@expo-google-fonts/fraunces';
+import {
+  PlusJakartaSans_400Regular,
+  PlusJakartaSans_500Medium,
+  PlusJakartaSans_600SemiBold,
+} from '@expo-google-fonts/plus-jakarta-sans';
+import { useFonts } from 'expo-font';
+import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import { initDatabase } from '@/db/schema';
+import { useCompanionStore } from '@/store/useCompanionStore';
+import { colors } from '@/theme/tokens';
+
+SplashScreen.preventAutoHideAsync().catch(() => {});
+
+export default function RootLayout() {
+  const hasHydrated = useCompanionStore((state) => state.hasHydrated);
+  const hasCompletedOnboarding = useCompanionStore((state) => state.hasCompletedOnboarding);
+
+  const [fontsLoaded, fontError] = useFonts({
+    Fraunces_500Medium,
+    Fraunces_600SemiBold,
+    PlusJakartaSans_400Regular,
+    PlusJakartaSans_500Medium,
+    PlusJakartaSans_600SemiBold,
+  });
+
+  const isReady = (fontsLoaded || Boolean(fontError)) && hasHydrated;
+
+  useEffect(() => {
+    initDatabase().catch((error) => {
+      console.warn('SQLite initialization deferred:', error);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!isReady) return;
+    SplashScreen.hideAsync().catch(() => {});
+  }, [isReady]);
+
+  // Hold native splash screen until fonts and persisted onboarding status hydrate so returning users never flicker.
+  if (!isReady) {
+    return null;
+  }
+
+  return (
+    <SafeAreaProvider>
+      <StatusBar style="dark" />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: colors.canvas },
+        }}
+      >
+        <Stack.Protected guard={!hasCompletedOnboarding}>
+          <Stack.Screen name="(onboarding)" options={{ headerShown: false }} />
+        </Stack.Protected>
+
+        <Stack.Protected guard={hasCompletedOnboarding}>
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="settings" options={{ headerShown: false }} />
+          <Stack.Screen
+            name="breakdown"
+            options={{
+              presentation: 'modal',
+              contentStyle: { backgroundColor: colors.canvas },
+            }}
+          />
+          <Stack.Screen
+            name="session"
+            options={{
+              presentation: 'fullScreenModal',
+              gestureEnabled: false,
+              contentStyle: { backgroundColor: colors.canvas },
+            }}
+          />
+        </Stack.Protected>
+      </Stack>
+    </SafeAreaProvider>
+  );
+}

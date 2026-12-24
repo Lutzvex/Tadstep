@@ -1,0 +1,763 @@
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import {
+  Armchair,
+  Check,
+  Coffee,
+  LampDesk,
+  Settings,
+  Sprout,
+} from 'lucide-react-native';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { AcornIcon } from '@/components/AcornIcon';
+import { MascotStage, type MascotMood } from '@/components/MascotStage';
+import { MicroLottie } from '@/components/MicroLottie';
+import { type FocusSessionRecord, listRecentFocusSessions } from '@/db/schema';
+import { useCompanionStore } from '@/store/useCompanionStore';
+import { colors, layout, radii, shadows, spacing, typography } from '@/theme/tokens';
+import {
+  triggerLightHaptic,
+  triggerSelectionHaptic,
+  triggerSuccessHaptic,
+} from '@/utils/haptics';
+import { useEffectiveReducedMotion } from '@/utils/motion';
+
+type DecorIconKey = 'lamp' | 'plant' | 'mug' | 'cushion';
+
+interface CozyRoomItem {
+  id: string;
+  name: string;
+  description: string;
+  cost: number;
+  icon: DecorIconKey;
+}
+
+const COZY_ROOM_ITEMS: readonly CozyRoomItem[] = [
+  {
+    id: 'warm-lamp',
+    name: 'Warm Desk Lamp',
+    description: 'Soft amber light beside your workspace.',
+    cost: 0,
+    icon: 'lamp',
+  },
+  {
+    id: 'tea-mug',
+    name: 'Ceramic Tea Mug',
+    description: 'A quiet warm mug right next to your buddy.',
+    cost: 0,
+    icon: 'mug',
+  },
+  {
+    id: 'potted-fern',
+    name: 'Potted Fern',
+    description: 'Calm green leaves on the corner of your desk.',
+    cost: 5,
+    icon: 'plant',
+  },
+  {
+    id: 'linen-cushion',
+    name: 'Linen Cushion',
+    description: 'Extra cozy seating for steady focus blocks.',
+    cost: 10,
+    icon: 'cushion',
+  },
+];
+
+function readParam(value: string | string[] | undefined): string {
+  if (Array.isArray(value)) return value[0] ?? '';
+  return value ?? '';
+}
+
+function parseNonNegativeInt(raw: string, fallback: number): number {
+  const parsed = Number.parseInt(raw, 10);
+  if (!Number.isFinite(parsed) || parsed < 0) return fallback;
+  return parsed;
+}
+
+function renderDecorIcon(icon: DecorIconKey, color: string, size = 20) {
+  switch (icon) {
+    case 'lamp':
+      return <LampDesk size={size} color={color} strokeWidth={1.75} />;
+    case 'plant':
+      return <Sprout size={size} color={color} strokeWidth={1.75} />;
+    case 'mug':
+      return <Coffee size={size} color={color} strokeWidth={1.75} />;
+    case 'cushion':
+      return <Armchair size={size} color={color} strokeWidth={1.75} />;
+  }
+}
+
+export default function CozyRoomTabScreen() {
+  const { width } = useWindowDimensions();
+  const reducedMotion = useEffectiveReducedMotion();
+  const params = useLocalSearchParams<{
+    fromSession?: string;
+    sessionId?: string;
+    minutes?: string;
+    elapsedSeconds?: string;
+    acorns?: string;
+    endedEarly?: string;
+    task?: string;
+  }>();
+
+  const arrivedFromSession = readParam(params.fromSession) === '1';
+  const sessionId = readParam(params.sessionId);
+  const sessionMinutes = parseNonNegativeInt(readParam(params.minutes), 0);
+  const sessionElapsedSeconds = parseNonNegativeInt(
+    readParam(params.elapsedSeconds),
+    sessionMinutes * 60
+  );
+  const sessionAcorns = parseNonNegativeInt(readParam(params.acorns), 0);
+  const endedEarly = readParam(params.endedEarly) === '1';
+  const finishedTask = readParam(params.task).trim();
+
+  const mascotId = useCompanionStore((state) => state.mascotId);
+  const mascotName = useCompanionStore((state) => state.mascotName);
+  const acorns = useCompanionStore((state) => state.acorns);
+  const totalFocusedMinutes = useCompanionStore((state) => state.totalFocusedMinutes);
+  const unlockedRoomItems = useCompanionStore((state) => state.unlockedRoomItems);
+  const equippedRoomItems = useCompanionStore((state) => state.equippedRoomItems);
+  const unlockRoomItem = useCompanionStore((state) => state.unlockRoomItem);
+  const toggleEquipRoomItem = useCompanionStore((state) => state.toggleEquipRoomItem);
+
+  const shouldCelebrateArrival = arrivedFromSession && sessionAcorns > 0;
+
+  const [stageMood, setStageMood] = useState<MascotMood>(
+    shouldCelebrateArrival ? 'celebrating' : 'idle'
+  );
+  const [showConfetti, setShowConfetti] = useState(shouldCelebrateArrival);
+  const [recentSessions, setRecentSessions] = useState<FocusSessionRecord[]>([]);
+  const [roomNote, setRoomNote] = useState<string | null>(null);
+
+  const horizontalPadding =
+    width >= layout.tabletBreakpoint ? layout.tabletGutter : layout.screenGutter;
+  const useTwoColumnCatalog = width >= layout.tabletBreakpoint;
+  const confettiSize = Math.min(width, 400);
+
+  useEffect(() => {
+    if (!arrivedFromSession) return;
+    if (sessionAcorns > 0) {
+      setStageMood('celebrating');
+      setShowConfetti(true);
+    } else {
+      setStageMood('idle');
+      setShowConfetti(false);
+    }
+  }, [arrivedFromSession, sessionAcorns, sessionId]);
+
+  useEffect(() => {
+    if (stageMood === 'idle' || !reducedMotion) return;
+    const timeout = setTimeout(() => setStageMood('idle'), 1600);
+    return () => clearTimeout(timeout);
+  }, [reducedMotion, stageMood]);
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      listRecentFocusSessions(5)
+        .then((rows) => {
+          if (active) setRecentSessions(rows);
+        })
+        .catch(() => {});
+      return () => {
+        active = false;
+      };
+    }, [totalFocusedMinutes])
+  );
+
+  const handleStartFocus = () => {
+    triggerSelectionHaptic();
+    router.navigate('/(tabs)');
+  };
+
+  const handleOpenSettings = () => {
+    triggerSelectionHaptic();
+    router.push('/settings');
+  };
+
+  const handlePetMascot = () => {
+    triggerLightHaptic();
+    setStageMood('petted');
+  };
+
+  const handleItemAction = (item: CozyRoomItem) => {
+    const isUnlocked = unlockedRoomItems.includes(item.id);
+    if (isUnlocked) {
+      triggerSelectionHaptic();
+      toggleEquipRoomItem(item.id);
+      setStageMood('petted');
+      setRoomNote(null);
+      return;
+    }
+
+    if (acorns < item.cost) {
+      triggerLightHaptic();
+      const needed = item.cost - acorns;
+      setRoomNote(
+        `Earn ${needed} more ${needed === 1 ? 'acorn' : 'acorns'} beside ${mascotName} to unlock ${item.name}.`
+      );
+      return;
+    }
+
+    const unlocked = unlockRoomItem(item.id, item.cost);
+    if (unlocked) {
+      triggerSuccessHaptic();
+      setStageMood('celebrating');
+      setShowConfetti(true);
+      setRoomNote(`${item.name} is now placed on ${mascotName}'s desk.`);
+    }
+  };
+
+  const equippedItems = COZY_ROOM_ITEMS.filter((item) =>
+    equippedRoomItems.includes(item.id)
+  );
+
+  return (
+    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+      {showConfetti ? (
+        <View pointerEvents="none" style={styles.confettiWrap}>
+          <MicroLottie
+            name="leaves-confetti"
+            width={confettiSize}
+            height={confettiSize}
+            hideWhenReducedMotion
+            onFinish={() => setShowConfetti(false)}
+          />
+        </View>
+      ) : null}
+
+      <View style={[styles.topBar, { paddingHorizontal: horizontalPadding }]}>
+        <View style={styles.topBarInner}>
+          <Text style={styles.headerTitle}>Cozy Room</Text>
+
+          <View style={styles.topBarRight}>
+            <View
+              accessible
+              accessibilityLabel={`${acorns} acorns available`}
+              style={styles.acornBalancePill}
+            >
+              <AcornIcon size={17} color={colors.terracotta} />
+              <Text style={styles.acornBalanceText} maxFontSizeMultiplier={1.25}>
+                {acorns}
+              </Text>
+            </View>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Open Settings"
+              hitSlop={layout.hitSlop}
+              onPress={handleOpenSettings}
+              style={({ pressed }) => [
+                styles.settingsButton,
+                pressed ? styles.pressedOpacity : null,
+              ]}
+            >
+              <Settings size={20} color={colors.textEspresso} strokeWidth={1.85} />
+            </Pressable>
+          </View>
+        </View>
+      </View>
+
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingHorizontal: horizontalPadding },
+        ]}
+      >
+        <View style={styles.contentColumn}>
+          {arrivedFromSession && sessionAcorns > 0 ? (
+            <View style={styles.celebrationCard}>
+              <View style={styles.rewardBadge}>
+                <AcornIcon size={17} color={colors.textOnTerracotta} />
+                <Text style={styles.rewardBadgeText}>
+                  +{sessionAcorns} {sessionAcorns === 1 ? 'Acorn' : 'Acorns'} earned
+                </Text>
+              </View>
+              <Text style={typography.screenTitle}>
+                {endedEarly
+                  ? 'Stopping early still counts.'
+                  : 'You showed up and stayed with it.'}
+              </Text>
+              <Text style={styles.celebrationCopy}>
+                Logged {sessionMinutes} {sessionMinutes === 1 ? 'minute' : 'minutes'} beside{' '}
+                {mascotName}
+                {finishedTask ? ` for "${finishedTask}"` : ''}.
+              </Text>
+            </View>
+          ) : null}
+
+          {arrivedFromSession && sessionAcorns === 0 ? (
+            <View style={styles.shortSessionCard}>
+              <Text style={typography.screenTitle}>Showing up still counts.</Text>
+              <Text style={styles.celebrationCopy}>
+                Logged {sessionElapsedSeconds}s beside {mascotName}. Stay for at least 1
+                minute next time to earn an Acorn.
+              </Text>
+            </View>
+          ) : null}
+
+          <View style={styles.roomStageCard}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Pet ${mascotName}`}
+              onPress={handlePetMascot}
+              style={({ pressed }) => [pressed ? styles.pressedOpacity : null]}
+            >
+              <MascotStage
+                mascotId={mascotId}
+                mood={stageMood}
+                size="md"
+                onMoodAnimationComplete={() => setStageMood('idle')}
+              />
+            </Pressable>
+
+            <Text style={styles.roomStageHeading}>{mascotName}'s desk</Text>
+
+            {equippedItems.length > 0 ? (
+              <View style={styles.equippedShelfRow}>
+                {equippedItems.map((item) => (
+                  <View key={item.id} style={styles.equippedChip}>
+                    {renderDecorIcon(item.icon, colors.sageCta, 15)}
+                    <Text style={styles.equippedChipText} maxFontSizeMultiplier={1.25}>
+                      {item.name}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            ) : (
+              <Text style={typography.caption}>
+                Tap any unlocked item below to place it on {mascotName}'s desk.
+              </Text>
+            )}
+          </View>
+
+          <View style={styles.progressCard}>
+            <View style={styles.progressPrimary}>
+              <Text style={styles.minutesValue}>{totalFocusedMinutes}</Text>
+              <Text style={styles.minutesLabel}>Total minutes focused together</Text>
+            </View>
+            <Text style={typography.caption}>
+              {recentSessions.length > 0
+                ? `${recentSessions.length} recent ${recentSessions.length === 1 ? 'session' : 'sessions'} saved locally. Your total only ever moves forward.`
+                : 'Your total only ever moves forward. Zero broken streaks.'}
+            </Text>
+          </View>
+
+          <View style={styles.catalogSection}>
+            <View style={styles.catalogHeader}>
+              <Text style={typography.cardTitle}>Cozy desk decor</Text>
+              <Text style={typography.caption}>
+                {unlockedRoomItems.length} of {COZY_ROOM_ITEMS.length} unlocked
+              </Text>
+            </View>
+
+            {roomNote ? <Text style={styles.roomNoteText}>{roomNote}</Text> : null}
+
+            <View
+              style={[
+                styles.catalogGrid,
+                useTwoColumnCatalog ? styles.catalogGridTwoCol : null,
+              ]}
+            >
+              {COZY_ROOM_ITEMS.map((item) => {
+                const isUnlocked = unlockedRoomItems.includes(item.id);
+                const isEquipped = equippedRoomItems.includes(item.id);
+                const canAfford = acorns >= item.cost;
+
+                const actionLabel = isUnlocked
+                  ? isEquipped
+                    ? 'On desk'
+                    : 'Place on desk'
+                  : canAfford
+                    ? `Unlock · ${item.cost}`
+                    : `Need ${item.cost - acorns} more`;
+
+                return (
+                  <Pressable
+                    key={item.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${item.name}. ${actionLabel}`}
+                    accessibilityState={{
+                      selected: isEquipped,
+                    }}
+                    onPress={() => handleItemAction(item)}
+                    style={({ pressed }) => [
+                      styles.itemCard,
+                      useTwoColumnCatalog ? styles.itemCardHalf : null,
+                      isEquipped ? styles.itemCardEquipped : null,
+                      pressed ? styles.pressedOpacity : null,
+                    ]}
+                  >
+                    <View style={styles.itemIconWrap}>
+                      {renderDecorIcon(
+                        item.icon,
+                        isEquipped ? colors.sageCta : colors.textEspresso,
+                        20
+                      )}
+                    </View>
+
+                    <View style={styles.itemCopy}>
+                      <Text style={styles.itemTitle}>{item.name}</Text>
+                      <Text style={typography.caption}>{item.description}</Text>
+                    </View>
+
+                    <View
+                      style={[
+                        styles.itemActionPill,
+                        isUnlocked && isEquipped
+                          ? styles.itemActionEquipped
+                          : isUnlocked
+                            ? styles.itemActionPlace
+                            : canAfford
+                              ? styles.itemActionUnlock
+                              : styles.itemActionLocked,
+                      ]}
+                    >
+                      {isUnlocked && isEquipped ? (
+                        <Check size={14} color={colors.textOnSage} strokeWidth={2.25} />
+                      ) : !isUnlocked && canAfford ? (
+                        <AcornIcon size={14} color={colors.textOnTerracotta} />
+                      ) : null}
+                      <Text
+                        style={[
+                          styles.itemActionText,
+                          isUnlocked && isEquipped
+                            ? styles.itemActionTextLight
+                            : !isUnlocked && canAfford
+                              ? styles.itemActionTextTerracotta
+                              : !isUnlocked && !canAfford
+                                ? styles.itemActionTextMuted
+                                : null,
+                        ]}
+                        maxFontSizeMultiplier={1.25}
+                      >
+                        {actionLabel}
+                      </Text>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        </View>
+      </ScrollView>
+
+      <View style={[styles.footer, { paddingHorizontal: horizontalPadding }]}>
+        <View style={styles.footerInner}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Start a focus session"
+            onPress={handleStartFocus}
+            style={({ pressed }) => [
+              styles.primaryButton,
+              pressed ? styles.primaryButtonPressed : null,
+            ]}
+          >
+            <Text style={typography.button} maxFontSizeMultiplier={1.35}>
+              Start a focus session
+            </Text>
+          </Pressable>
+        </View>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: colors.canvas,
+  },
+  confettiWrap: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    zIndex: 10,
+  },
+  topBar: {
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xs,
+    alignItems: 'center',
+  },
+  topBarInner: {
+    width: '100%',
+    maxWidth: layout.maxContentWidth,
+    minHeight: layout.minTouchTarget,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  headerTitle: {
+    ...typography.screenTitle,
+    fontSize: 22,
+    lineHeight: 28,
+  },
+  topBarRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  acornBalancePill: {
+    minHeight: 44,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfaceSand,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  settingsButton: {
+    width: 44,
+    height: 44,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfaceSand,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  acornBalanceText: {
+    ...typography.button,
+    fontSize: 15,
+    color: colors.textEspresso,
+    fontVariant: ['tabular-nums'],
+  },
+  pressedOpacity: {
+    opacity: 0.82,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    alignItems: 'center',
+    paddingTop: spacing.md,
+    paddingBottom: spacing.xl,
+  },
+  contentColumn: {
+    width: '100%',
+    maxWidth: layout.maxContentWidth,
+    gap: spacing.lg,
+  },
+  celebrationCard: {
+    backgroundColor: colors.surfacePaper,
+    borderColor: colors.sageAccent,
+    borderWidth: 1.5,
+    borderRadius: radii.card,
+    borderCurve: 'continuous',
+    padding: spacing.gutter,
+    gap: spacing.sm,
+    alignItems: 'flex-start',
+    boxShadow: shadows.elevated,
+  },
+  shortSessionCard: {
+    backgroundColor: colors.surfaceSand,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    borderRadius: radii.card,
+    borderCurve: 'continuous',
+    padding: spacing.gutter,
+    gap: spacing.sm,
+    alignItems: 'flex-start',
+  },
+  rewardBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs + 2,
+    backgroundColor: colors.terracotta,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+  },
+  rewardBadgeText: {
+    ...typography.caption,
+    fontSize: 14,
+    color: colors.textOnTerracotta,
+  },
+  celebrationCopy: {
+    ...typography.body,
+    color: colors.textCocoa,
+  },
+  roomStageCard: {
+    backgroundColor: colors.mascotStage,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    borderRadius: radii.sheet,
+    borderCurve: 'continuous',
+    padding: spacing.lg,
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  roomStageHeading: {
+    ...typography.cardTitle,
+    fontSize: 17,
+  },
+  equippedShelfRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: spacing.sm,
+  },
+  equippedChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: colors.surfacePaper,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 7,
+  },
+  equippedChipText: {
+    ...typography.caption,
+    color: colors.textEspresso,
+  },
+  progressCard: {
+    backgroundColor: colors.surfacePaper,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    borderRadius: radii.card,
+    borderCurve: 'continuous',
+    padding: spacing.gutter,
+    gap: spacing.sm,
+  },
+  progressPrimary: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: spacing.sm,
+    flexWrap: 'wrap',
+  },
+  minutesValue: {
+    ...typography.display,
+    fontSize: 34,
+    lineHeight: 40,
+    fontVariant: ['tabular-nums'],
+  },
+  minutesLabel: {
+    ...typography.cardTitle,
+    fontSize: 16,
+    color: colors.textCocoa,
+  },
+  catalogSection: {
+    gap: spacing.md,
+  },
+  catalogHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  roomNoteText: {
+    ...typography.caption,
+    color: colors.sageCta,
+  },
+  catalogGrid: {
+    gap: spacing.md,
+  },
+  catalogGridTwoCol: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
+  itemCard: {
+    minHeight: 76,
+    backgroundColor: colors.surfacePaper,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    borderRadius: radii.card,
+    borderCurve: 'continuous',
+    padding: spacing.base,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  itemCardHalf: {
+    width: '48.5%',
+  },
+  itemCardEquipped: {
+    borderColor: colors.sageAccent,
+    borderWidth: 1.5,
+  },
+  itemIconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfaceSand,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  itemCopy: {
+    flex: 1,
+    gap: 2,
+  },
+  itemTitle: {
+    ...typography.cardTitle,
+    fontSize: 15,
+    lineHeight: 20,
+  },
+  itemActionPill: {
+    minHeight: 36,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.pill,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+  },
+  itemActionEquipped: {
+    backgroundColor: colors.sageCta,
+  },
+  itemActionPlace: {
+    backgroundColor: colors.surfaceSand,
+  },
+  itemActionUnlock: {
+    backgroundColor: colors.terracotta,
+  },
+  itemActionLocked: {
+    backgroundColor: colors.surfaceSand,
+  },
+  itemActionText: {
+    ...typography.caption,
+    color: colors.textEspresso,
+  },
+  itemActionTextLight: {
+    color: colors.textOnSage,
+  },
+  itemActionTextTerracotta: {
+    color: colors.textOnTerracotta,
+  },
+  itemActionTextMuted: {
+    color: colors.textCocoa,
+  },
+  footer: {
+    paddingTop: spacing.md,
+    paddingBottom: spacing.base,
+    backgroundColor: colors.canvas,
+    borderTopColor: colors.borderLinen,
+    borderTopWidth: 1,
+    alignItems: 'center',
+  },
+  footerInner: {
+    width: '100%',
+    maxWidth: layout.maxContentWidth,
+  },
+  primaryButton: {
+    minHeight: 52,
+    borderRadius: radii.pill,
+    backgroundColor: colors.sageCta,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.lg,
+  },
+  primaryButtonPressed: {
+    backgroundColor: colors.sageCtaPressed,
+  },
+});

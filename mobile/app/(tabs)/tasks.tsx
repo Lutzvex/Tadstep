@@ -1,0 +1,1324 @@
+import { router, useFocusEffect } from 'expo-router';
+import {
+  ArrowDown,
+  ArrowUp,
+  Check,
+  ListTree,
+  Play,
+  Plus,
+  RotateCcw,
+  Shuffle,
+  Trash2,
+  X,
+} from 'lucide-react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { AcornIcon } from '@/components/AcornIcon';
+import { MascotStage } from '@/components/MascotStage';
+import { MicroLottie } from '@/components/MicroLottie';
+import {
+  createTask,
+  deleteTask,
+  listTasks,
+  moveTaskBucket,
+  toggleTaskStatus,
+  type TaskRecord,
+} from '@/db/tasks';
+import { type EnergyLevel, useCompanionStore } from '@/store/useCompanionStore';
+import { colors, layout, radii, shadows, spacing, typography } from '@/theme/tokens';
+import { triggerLightHaptic, triggerSelectionHaptic } from '@/utils/haptics';
+import { useEffectiveReducedMotion } from '@/utils/motion';
+
+const TOP_3_CAP = 3;
+
+const ENERGY_TAGS: readonly { id: EnergyLevel; label: string; shortLabel: string }[] = [
+  { id: 'low', label: 'Low energy', shortLabel: 'Low' },
+  { id: 'medium', label: 'Medium energy', shortLabel: 'Med' },
+  { id: 'high', label: 'High energy', shortLabel: 'High' },
+];
+
+type RouletteState =
+  | { status: 'idle' }
+  | { status: 'spinning' }
+  | { status: 'picked'; task: TaskRecord };
+
+function getEnergyShortLabel(level: EnergyLevel): string {
+  if (level === 'low') return 'Low';
+  if (level === 'high') return 'High';
+  return 'Med';
+}
+
+function pickRouletteTask(
+  pendingTasks: readonly TaskRecord[],
+  preferredEnergy: EnergyLevel,
+  excludeTaskId?: string
+): TaskRecord | null {
+  if (pendingTasks.length === 0) return null;
+
+  const matchingEnergy = pendingTasks.filter(
+    (item) => item.energyLevel === preferredEnergy && item.id !== excludeTaskId
+  );
+  if (matchingEnergy.length > 0) {
+    return matchingEnergy[Math.floor(Math.random() * matchingEnergy.length)];
+  }
+
+  const otherPending = pendingTasks.filter((item) => item.id !== excludeTaskId);
+  if (otherPending.length > 0) {
+    return otherPending[Math.floor(Math.random() * otherPending.length)];
+  }
+
+  return pendingTasks[0] ?? null;
+}
+
+export default function TasksTabScreen() {
+  const { width } = useWindowDimensions();
+  const reducedMotion = useEffectiveReducedMotion();
+
+  const mascotId = useCompanionStore((state) => state.mascotId);
+  const energyLevel = useCompanionStore((state) => state.energyLevel);
+  const addAcorns = useCompanionStore((state) => state.addAcorns);
+
+  const [tasks, setTasks] = useState<TaskRecord[]>([]);
+  const [rolledOverCount, setRolledOverCount] = useState(0);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const [draftTitle, setDraftTitle] = useState('');
+  const [draftEnergy, setDraftEnergy] = useState<EnergyLevel>('medium');
+  const [inputFocused, setInputFocused] = useState(false);
+  const [captureNote, setCaptureNote] = useState<string | null>(null);
+  const [top3CapNotice, setTop3CapNotice] = useState<string | null>(null);
+  const [rouletteState, setRouletteState] = useState<RouletteState>({ status: 'idle' });
+  const [rouletteNote, setRouletteNote] = useState<string | null>(null);
+  const [acornPopKey, setAcornPopKey] = useState<number | null>(null);
+
+  const rouletteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const acornPopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Prevent repeated checkbox toggles on the same task from awarding duplicate acorns.
+  const rewardedTaskIdsRef = useRef<Set<string>>(new Set());
+
+  const horizontalPadding =
+    width >= layout.tabletBreakpoint ? layout.tabletGutter : layout.screenGutter;
+
+  const defaultSessionMinutes = energyLevel === 'low' ? '5' : '15';
+
+  useEffect(() => {
+    return () => {
+      if (rouletteTimerRef.current) clearTimeout(rouletteTimerRef.current);
+      if (acornPopTimerRef.current) clearTimeout(acornPopTimerRef.current);
+    };
+  }, []);
+
+  const loadLocalTasks = useCallback(async () => {
+    setIsLoading(true);
+    setLoadError(null);
+    try {
+      const result = await listTasks({ runRollover: true });
+      setTasks(result.tasks);
+      for (const item of result.tasks) {
+        if (item.completedAt !== null) {
+          rewardedTaskIdsRef.current.add(item.id);
+        }
+      }
+      if (result.rolledOverCount > 0) {
+        setRolledOverCount(result.rolledOverCount);
+      }
+    } catch {
+      setLoadError('Could not load saved tasks right now.');
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadLocalTasks();
+    }, [loadLocalTasks])
+  );
+
+  const pendingTop3 = tasks.filter(
+    (item) => item.bucket === 'top_3' && item.status === 'pending'
+  );
+  const pendingBrainDump = tasks.filter(
+    (item) => item.bucket === 'brain_dump' && item.status === 'pending'
+  );
+  const allPendingTasks = [...pendingTop3, ...pendingBrainDump];
+  const doneTasks = tasks.filter((item) => item.status === 'done');
+
+  const triggerAcornPop = () => {
+    if (acornPopTimerRef.current) {
+      clearTimeout(acornPopTimerRef.current);
+    }
+    const nextKey = Date.now();
+    setAcornPopKey(nextKey);
+    acornPopTimerRef.current = setTimeout(() => {
+      setAcornPopKey((current) => (current === nextKey ? null : current));
+    }, 1500);
+  };
+
+  const handleQuickCapture = async () => {
+    const trimmed = draftTitle.trim();
+    if (!trimmed) {
+      triggerLightHaptic();
+      setCaptureNote('Type one quick thought before adding.');
+      return;
+    }
+
+    Keyboard.dismiss();
+    setCaptureNote(null);
+    setTop3CapNotice(null);
+
+    try {
+      const created = await createTask({
+        title: trimmed,
+        bucket: 'brain_dump',
+        energyLevel: draftEnergy,
+      });
+      triggerSelectionHaptic();
+      setTasks((prev) => [created, ...prev]);
+      setDraftTitle('');
+    } catch {
+      setCaptureNote('Could not save that thought right now. Try again.');
+    }
+  };
+
+  const handlePromoteToTop3 = async (task: TaskRecord) => {
+    if (pendingTop3.length >= TOP_3_CAP) {
+      triggerLightHaptic();
+      setTop3CapNotice('Your top 3 is full. Swap one out or finish one first.');
+      return;
+    }
+
+    triggerSelectionHaptic();
+    setTop3CapNotice(null);
+
+    try {
+      await moveTaskBucket(task.id, 'top_3');
+      setTasks((prev) =>
+        prev.map((item) =>
+          item.id === task.id ? { ...item, bucket: 'top_3' } : item
+        )
+      );
+      if (rouletteState.status === 'picked' && rouletteState.task.id === task.id) {
+        setRouletteState({
+          status: 'picked',
+          task: { ...rouletteState.task, bucket: 'top_3' },
+        });
+      }
+    } catch {
+      setLoadError('Could not move that task right now.');
+    }
+  };
+
+  const handleDemoteToBrainDump = async (task: TaskRecord) => {
+    triggerSelectionHaptic();
+    setTop3CapNotice(null);
+
+    try {
+      await moveTaskBucket(task.id, 'brain_dump');
+      setTasks((prev) =>
+        prev.map((item) =>
+          item.id === task.id ? { ...item, bucket: 'brain_dump' } : item
+        )
+      );
+      if (rouletteState.status === 'picked' && rouletteState.task.id === task.id) {
+        setRouletteState({
+          status: 'picked',
+          task: { ...rouletteState.task, bucket: 'brain_dump' },
+        });
+      }
+    } catch {
+      setLoadError('Could not move that task right now.');
+    }
+  };
+
+  const handleToggleDone = async (task: TaskRecord) => {
+    const nextStatus = task.status === 'done' ? 'pending' : 'done';
+    setTop3CapNotice(null);
+
+    try {
+      // If restoring a done Top 3 task while Top 3 is full, place it gently in Brain Dump.
+      const needsDemoteOnRestore =
+        nextStatus === 'pending' &&
+        task.bucket === 'top_3' &&
+        pendingTop3.length >= TOP_3_CAP;
+
+      await toggleTaskStatus(task.id, nextStatus);
+      if (needsDemoteOnRestore) {
+        await moveTaskBucket(task.id, 'brain_dump');
+      }
+
+      const completedAt = nextStatus === 'done' ? new Date().toISOString() : null;
+      setTasks((prev) =>
+        prev.map((item) =>
+          item.id === task.id
+            ? {
+                ...item,
+                status: nextStatus,
+                bucket: needsDemoteOnRestore ? 'brain_dump' : item.bucket,
+                completedAt,
+              }
+            : item
+        )
+      );
+
+      if (nextStatus === 'done') {
+        triggerLightHaptic();
+        if (!rewardedTaskIdsRef.current.has(task.id)) {
+          rewardedTaskIdsRef.current.add(task.id);
+          addAcorns(1);
+          triggerAcornPop();
+        }
+        if (rouletteState.status === 'picked' && rouletteState.task.id === task.id) {
+          setRouletteState({ status: 'idle' });
+        }
+      } else {
+        triggerSelectionHaptic();
+      }
+    } catch {
+      setLoadError('Could not update that task right now.');
+    }
+  };
+
+  const handleDeleteTask = async (task: TaskRecord) => {
+    triggerSelectionHaptic();
+    setTop3CapNotice(null);
+
+    try {
+      await deleteTask(task.id);
+      setTasks((prev) => prev.filter((item) => item.id !== task.id));
+      if (rouletteState.status === 'picked' && rouletteState.task.id === task.id) {
+        setRouletteState({ status: 'idle' });
+      }
+    } catch {
+      setLoadError('Could not remove that task right now.');
+    }
+  };
+
+  const handleFocusTask = (task: TaskRecord, durationMinutes = defaultSessionMinutes) => {
+    Keyboard.dismiss();
+    triggerSelectionHaptic();
+    router.push({
+      pathname: '/session',
+      params: {
+        task: task.title,
+        duration: durationMinutes,
+      },
+    });
+  };
+
+  const handleBreakDownTask = (task: TaskRecord) => {
+    Keyboard.dismiss();
+    triggerSelectionHaptic();
+    router.push({
+      pathname: '/breakdown',
+      params: {
+        task: task.title,
+        duration: defaultSessionMinutes,
+      },
+    });
+  };
+
+  const handleRunRoulette = (excludeTaskId?: string) => {
+    Keyboard.dismiss();
+    setRouletteNote(null);
+
+    if (allPendingTasks.length === 0) {
+      return;
+    }
+
+    if (excludeTaskId && allPendingTasks.length === 1) {
+      triggerLightHaptic();
+      setRouletteNote('That is your only pending task right now.');
+      return;
+    }
+
+    triggerLightHaptic();
+    if (rouletteTimerRef.current) {
+      clearTimeout(rouletteTimerRef.current);
+    }
+
+    setRouletteState({ status: 'spinning' });
+    const spinDurationMs = reducedMotion ? 120 : 800;
+
+    rouletteTimerRef.current = setTimeout(() => {
+      const picked = pickRouletteTask(allPendingTasks, energyLevel, excludeTaskId);
+      if (picked) {
+        setRouletteState({ status: 'picked', task: picked });
+      } else {
+        setRouletteState({ status: 'idle' });
+      }
+    }, spinDurationMs);
+  };
+
+  const renderPendingTaskCard = (task: TaskRecord, isTop3: boolean) => (
+    <View
+      key={task.id}
+      style={[styles.taskCard, isTop3 ? styles.taskCardTop3 : null]}
+    >
+      <View style={styles.taskCardTopRow}>
+        <Pressable
+          accessibilityRole="checkbox"
+          accessibilityLabel={`Complete ${task.title}`}
+          accessibilityState={{ checked: false }}
+          hitSlop={layout.hitSlop}
+          onPress={() => handleToggleDone(task)}
+          style={styles.checkTouchArea}
+        >
+          <View style={styles.checkCircle} />
+        </Pressable>
+
+        <View style={styles.taskTitleCol}>
+          <Text style={styles.taskTitle}>{task.title}</Text>
+          <View style={styles.energyMetaRow}>
+            <View style={styles.energyTag}>
+              <Text style={styles.energyTagText} maxFontSizeMultiplier={1.25}>
+                {getEnergyShortLabel(task.energyLevel)} energy
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Remove ${task.title}`}
+          hitSlop={layout.hitSlop}
+          onPress={() => handleDeleteTask(task)}
+          style={({ pressed }) => [
+            styles.deleteIconButton,
+            pressed ? styles.pressedOpacity : null,
+          ]}
+        >
+          <Trash2 size={17} color={colors.textCocoa} strokeWidth={1.75} />
+        </Pressable>
+      </View>
+
+      <View style={styles.taskActionsRow}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Focus on ${task.title} for ${defaultSessionMinutes} minutes`}
+          onPress={() => handleFocusTask(task)}
+          style={({ pressed }) => [
+            styles.focusActionPill,
+            pressed ? styles.primaryButtonPressed : null,
+          ]}
+        >
+          <Play size={14} color={colors.textOnSage} strokeWidth={2.1} />
+          <Text style={styles.focusActionText} maxFontSizeMultiplier={1.25}>
+            Focus · {defaultSessionMinutes}m
+          </Text>
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Break down ${task.title}`}
+          onPress={() => handleBreakDownTask(task)}
+          style={({ pressed }) => [
+            styles.secondaryActionPill,
+            pressed ? styles.pressedOpacity : null,
+          ]}
+        >
+          <ListTree size={14} color={colors.textEspresso} strokeWidth={1.85} />
+          <Text style={styles.secondaryActionText} maxFontSizeMultiplier={1.25}>
+            Break down
+          </Text>
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            isTop3
+              ? `Move ${task.title} to Brain Dump`
+              : `Promote ${task.title} to Today's Top 3`
+          }
+          onPress={() =>
+            isTop3 ? handleDemoteToBrainDump(task) : handlePromoteToTop3(task)
+          }
+          style={({ pressed }) => [
+            styles.bucketActionPill,
+            pressed ? styles.pressedOpacity : null,
+          ]}
+        >
+          {isTop3 ? (
+            <ArrowDown size={14} color={colors.textEspresso} strokeWidth={1.85} />
+          ) : (
+            <ArrowUp size={14} color={colors.textEspresso} strokeWidth={1.85} />
+          )}
+          <Text style={styles.secondaryActionText} maxFontSizeMultiplier={1.25}>
+            {isTop3 ? 'To dump' : 'Top 3'}
+          </Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+
+  return (
+    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        <View style={[styles.topBar, { paddingHorizontal: horizontalPadding }]}>
+          <View style={styles.topBarInner}>
+            <Text style={styles.headerTitle}>Tasks</Text>
+            <View style={styles.capPill}>
+              <Text style={styles.capPillText} maxFontSizeMultiplier={1.25}>
+                Top 3: {pendingTop3.length}/{TOP_3_CAP}
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        <ScrollView
+          contentInsetAdjustmentBehavior="automatic"
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingHorizontal: horizontalPadding },
+          ]}
+        >
+          <View style={styles.contentColumn}>
+            {acornPopKey !== null ? (
+              <View
+                accessibilityLiveRegion="polite"
+                style={styles.acornRewardBanner}
+              >
+                <MicroLottie
+                  key={acornPopKey}
+                  name="acorn-pop"
+                  width={42}
+                  height={42}
+                  onFinish={() => setAcornPopKey(null)}
+                />
+                <View style={styles.acornRewardPill}>
+                  <AcornIcon size={16} color={colors.textOnTerracotta} />
+                  <Text style={styles.acornRewardText}>+1 Acorn earned</Text>
+                </View>
+              </View>
+            ) : null}
+
+            <View style={styles.captureCard}>
+              <View
+                style={[
+                  styles.captureInputShell,
+                  inputFocused ? styles.captureInputFocused : null,
+                ]}
+              >
+                <TextInput
+                  accessibilityLabel="Quick capture a task into Brain Dump"
+                  value={draftTitle}
+                  onChangeText={(text) => {
+                    setDraftTitle(text);
+                    if (captureNote) setCaptureNote(null);
+                  }}
+                  onFocus={() => setInputFocused(true)}
+                  onBlur={() => setInputFocused(false)}
+                  onSubmitEditing={handleQuickCapture}
+                  placeholder="Drop a thought into Brain Dump..."
+                  placeholderTextColor={colors.textCocoa}
+                  returnKeyType="done"
+                  maxLength={120}
+                  style={styles.captureInput}
+                />
+
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Add task to Brain Dump"
+                  onPress={handleQuickCapture}
+                  style={({ pressed }) => [
+                    styles.addPillButton,
+                    pressed ? styles.primaryButtonPressed : null,
+                  ]}
+                >
+                  <Plus size={17} color={colors.textOnSage} strokeWidth={2.2} />
+                  <Text style={styles.addPillText} maxFontSizeMultiplier={1.25}>
+                    Add
+                  </Text>
+                </Pressable>
+              </View>
+
+              <View style={styles.captureEnergyRow}>
+                <Text style={typography.caption}>Energy tag</Text>
+                <View style={styles.energyChipGroup}>
+                  {ENERGY_TAGS.map((tag) => {
+                    const isSelected = draftEnergy === tag.id;
+                    return (
+                      <Pressable
+                        key={tag.id}
+                        accessibilityRole="radio"
+                        accessibilityLabel={`Tag new task as ${tag.label}`}
+                        accessibilityState={{ checked: isSelected }}
+                        onPress={() => {
+                          triggerSelectionHaptic();
+                          setDraftEnergy(tag.id);
+                        }}
+                        style={({ pressed }) => [
+                          styles.energySelectPill,
+                          isSelected ? styles.energySelectPillActive : null,
+                          pressed ? styles.pressedOpacity : null,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.energySelectText,
+                            isSelected ? styles.energySelectTextActive : null,
+                          ]}
+                          maxFontSizeMultiplier={1.25}
+                        >
+                          {tag.shortLabel}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+
+              {captureNote ? (
+                <Text style={styles.calmNoteText}>{captureNote}</Text>
+              ) : null}
+            </View>
+
+            {rolledOverCount > 0 ? (
+              <View style={styles.warmBanner}>
+                <Text style={styles.warmBannerText}>
+                  {rolledOverCount} unfinished Top 3{' '}
+                  {rolledOverCount === 1 ? 'task' : 'tasks'} moved gently back to Brain
+                  Dump. Fresh slate today.
+                </Text>
+              </View>
+            ) : null}
+
+            {!isLoading && !loadError && allPendingTasks.length > 0 ? (
+              <View style={styles.rouletteSection}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Pick one task for me"
+                  disabled={rouletteState.status === 'spinning'}
+                  onPress={() => handleRunRoulette()}
+                  style={({ pressed }) => [
+                    styles.rouletteButton,
+                    pressed ? styles.pressedOpacity : null,
+                  ]}
+                >
+                  <Shuffle size={18} color={colors.sageCta} strokeWidth={2} />
+                  <Text style={styles.rouletteButtonText} maxFontSizeMultiplier={1.3}>
+                    Pick for me
+                  </Text>
+                </Pressable>
+
+                {rouletteState.status === 'spinning' ? (
+                  <View style={styles.rouletteCard}>
+                    <MicroLottie name="roulette" width={64} height={64} />
+                    <Text style={[typography.cardTitle, styles.centeredText]}>
+                      Choosing one calm starting point...
+                    </Text>
+                  </View>
+                ) : null}
+
+                {rouletteState.status === 'picked' ? (
+                  <View style={styles.decisionCard}>
+                    <View style={styles.decisionHeader}>
+                      <Text style={styles.decisionEyebrow}>Picked for you</Text>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Close picked task card"
+                        hitSlop={layout.hitSlop}
+                        onPress={() => {
+                          setRouletteState({ status: 'idle' });
+                          setRouletteNote(null);
+                        }}
+                        style={({ pressed }) => [
+                          styles.dismissSmallButton,
+                          pressed ? styles.pressedOpacity : null,
+                        ]}
+                      >
+                        <X size={17} color={colors.textCocoa} strokeWidth={1.85} />
+                      </Pressable>
+                    </View>
+
+                    <Text style={typography.cardTitle}>
+                      {rouletteState.task.title}
+                    </Text>
+
+                    <Text style={typography.caption}>
+                      {rouletteState.task.bucket === 'top_3'
+                        ? "From Today's Top 3"
+                        : 'From Brain Dump'}{' '}
+                      · {getEnergyShortLabel(rouletteState.task.energyLevel)} energy
+                    </Text>
+
+                    {rouletteNote ? (
+                      <Text style={styles.calmNoteText}>{rouletteNote}</Text>
+                    ) : null}
+
+                    <View style={styles.decisionActionsRow}>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Start 5 minutes now on ${rouletteState.task.title}`}
+                        onPress={() => handleFocusTask(rouletteState.task, '5')}
+                        style={({ pressed }) => [
+                          styles.decisionPrimaryButton,
+                          pressed ? styles.primaryButtonPressed : null,
+                        ]}
+                      >
+                        <Text style={typography.button} maxFontSizeMultiplier={1.3}>
+                          Start 5m now
+                        </Text>
+                      </Pressable>
+
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Pick another task"
+                        onPress={() => handleRunRoulette(rouletteState.task.id)}
+                        style={({ pressed }) => [
+                          styles.decisionSecondaryButton,
+                          pressed ? styles.pressedOpacity : null,
+                        ]}
+                      >
+                        <Text
+                          style={styles.decisionSecondaryText}
+                          maxFontSizeMultiplier={1.3}
+                        >
+                          Pick another
+                        </Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
+
+            {isLoading ? (
+              <View style={styles.stateCard}>
+                <ActivityIndicator size="small" color={colors.sageCta} />
+                <Text style={[typography.body, styles.centeredText]}>
+                  Checking your task list...
+                </Text>
+              </View>
+            ) : null}
+
+            {!isLoading && loadError ? (
+              <View style={styles.stateCard}>
+                <MascotStage mascotId={mascotId} mood="low_energy" size="sm" />
+                <Text accessibilityRole="alert" style={styles.errorText}>
+                  {loadError}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Retry loading tasks"
+                  onPress={loadLocalTasks}
+                  style={({ pressed }) => [
+                    styles.retryButton,
+                    pressed ? styles.pressedOpacity : null,
+                  ]}
+                >
+                  <RotateCcw size={16} color={colors.textEspresso} strokeWidth={1.75} />
+                  <Text style={styles.retryButtonText}>Try again</Text>
+                </Pressable>
+              </View>
+            ) : null}
+
+            {!isLoading && !loadError && allPendingTasks.length === 0 ? (
+              <View style={styles.stateCard}>
+                <MascotStage mascotId={mascotId} mood="idle" size="sm" />
+                <Text style={[typography.screenTitle, styles.centeredText]}>
+                  Your head is clear.
+                </Text>
+                <Text style={[styles.emptyCopy, styles.centeredText]}>
+                  {doneTasks.length > 0
+                    ? 'Every pending thought is cleared. Drop a new one above whenever something pops up.'
+                    : 'Drop any stray task into Brain Dump above whenever you want it out of your head.'}
+                </Text>
+              </View>
+            ) : null}
+
+            {!isLoading && !loadError && allPendingTasks.length > 0 ? (
+              <>
+                <View style={styles.sectionBlock}>
+                  <View style={styles.sectionHeaderRow}>
+                    <Text style={typography.cardTitle}>Today's Top 3</Text>
+                    <Text style={typography.caption}>
+                      {pendingTop3.length} of {TOP_3_CAP}
+                    </Text>
+                  </View>
+
+                  {top3CapNotice ? (
+                    <View accessibilityLiveRegion="polite" style={styles.warmBanner}>
+                      <Text style={styles.warmBannerText}>{top3CapNotice}</Text>
+                    </View>
+                  ) : null}
+
+                  {pendingTop3.length > 0 ? (
+                    <View style={styles.taskList}>
+                      {pendingTop3.map((task) => renderPendingTaskCard(task, true))}
+                    </View>
+                  ) : (
+                    <View style={styles.softPlaceholderCard}>
+                      <Text style={typography.caption}>
+                        Tap Top 3 on any task below to hold up to three calm priorities for
+                        today.
+                      </Text>
+                    </View>
+                  )}
+                </View>
+
+                <View style={styles.sectionBlock}>
+                  <View style={styles.sectionHeaderRow}>
+                    <Text style={typography.cardTitle}>Brain Dump</Text>
+                    <Text style={typography.caption}>
+                      {pendingBrainDump.length}{' '}
+                      {pendingBrainDump.length === 1 ? 'item' : 'items'}
+                    </Text>
+                  </View>
+
+                  {pendingBrainDump.length > 0 ? (
+                    <View style={styles.taskList}>
+                      {pendingBrainDump.map((task) => renderPendingTaskCard(task, false))}
+                    </View>
+                  ) : (
+                    <View style={styles.softPlaceholderCard}>
+                      <Text style={typography.caption}>
+                        Nothing waiting in Brain Dump right now.
+                      </Text>
+                    </View>
+                  )}
+                </View>
+              </>
+            ) : null}
+
+            {!isLoading && !loadError && doneTasks.length > 0 ? (
+              <View style={styles.sectionBlock}>
+                <View style={styles.sectionHeaderRow}>
+                  <Text style={typography.cardTitle}>Done</Text>
+                  <Text style={typography.caption}>{doneTasks.length}</Text>
+                </View>
+
+                <View style={styles.taskList}>
+                  {doneTasks.map((task) => (
+                    <View key={task.id} style={styles.doneRow}>
+                      <Pressable
+                        accessibilityRole="checkbox"
+                        accessibilityLabel={`Mark ${task.title} pending again`}
+                        accessibilityState={{ checked: true }}
+                        hitSlop={layout.hitSlop}
+                        onPress={() => handleToggleDone(task)}
+                        style={styles.checkTouchArea}
+                      >
+                        <View style={styles.checkCircleDone}>
+                          <Check size={15} color={colors.textOnSage} strokeWidth={2.2} />
+                        </View>
+                      </Pressable>
+
+                      <Text style={styles.doneTaskTitle}>{task.title}</Text>
+
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Remove completed task ${task.title}`}
+                        hitSlop={layout.hitSlop}
+                        onPress={() => handleDeleteTask(task)}
+                        style={({ pressed }) => [
+                          styles.deleteIconButton,
+                          pressed ? styles.pressedOpacity : null,
+                        ]}
+                      >
+                        <Trash2 size={17} color={colors.textCocoa} strokeWidth={1.75} />
+                      </Pressable>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: colors.canvas,
+  },
+  flex: {
+    flex: 1,
+  },
+  topBar: {
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xs,
+    alignItems: 'center',
+  },
+  topBarInner: {
+    width: '100%',
+    maxWidth: layout.maxContentWidth,
+    minHeight: layout.minTouchTarget,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  headerTitle: {
+    ...typography.screenTitle,
+    fontSize: 22,
+    lineHeight: 28,
+  },
+  capPill: {
+    minHeight: 36,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfaceSand,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    justifyContent: 'center',
+  },
+  capPillText: {
+    ...typography.caption,
+    color: colors.textEspresso,
+    fontVariant: ['tabular-nums'],
+  },
+  scrollContent: {
+    flexGrow: 1,
+    alignItems: 'center',
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xl,
+  },
+  contentColumn: {
+    width: '100%',
+    maxWidth: layout.maxContentWidth,
+    gap: spacing.lg,
+  },
+  acornRewardBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.surfacePaper,
+    borderColor: colors.sageAccent,
+    borderWidth: 1.5,
+    borderRadius: radii.card,
+    borderCurve: 'continuous',
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.base,
+  },
+  acornRewardPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: colors.terracotta,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+  },
+  acornRewardText: {
+    ...typography.caption,
+    fontSize: 14,
+    color: colors.textOnTerracotta,
+  },
+  captureCard: {
+    backgroundColor: colors.surfacePaper,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    borderRadius: radii.card,
+    borderCurve: 'continuous',
+    padding: spacing.md,
+    gap: spacing.md,
+  },
+  captureInputShell: {
+    minHeight: 52,
+    backgroundColor: colors.canvas,
+    borderColor: colors.borderLinen,
+    borderWidth: 1.5,
+    borderRadius: radii.card,
+    borderCurve: 'continuous',
+    paddingLeft: spacing.base,
+    paddingRight: 6,
+    paddingVertical: 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  captureInputFocused: {
+    borderColor: colors.sageCta,
+  },
+  captureInput: {
+    ...typography.body,
+    flex: 1,
+    paddingVertical: spacing.sm,
+    color: colors.textEspresso,
+  },
+  addPillButton: {
+    minHeight: 44,
+    paddingHorizontal: spacing.base,
+    borderRadius: radii.pill,
+    backgroundColor: colors.sageCta,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+  },
+  addPillText: {
+    ...typography.button,
+    fontSize: 15,
+    color: colors.textOnSage,
+  },
+  captureEnergyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    flexWrap: 'wrap',
+  },
+  energyChipGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs + 2,
+  },
+  energySelectPill: {
+    minHeight: 44,
+    minWidth: 60,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfaceSand,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  energySelectPillActive: {
+    backgroundColor: colors.sageCta,
+    borderColor: colors.sageCta,
+  },
+  energySelectText: {
+    ...typography.caption,
+    fontSize: 13,
+    color: colors.textEspresso,
+  },
+  energySelectTextActive: {
+    color: colors.textOnSage,
+  },
+  calmNoteText: {
+    ...typography.caption,
+    color: colors.textCocoa,
+  },
+  warmBanner: {
+    backgroundColor: colors.surfaceSand,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    borderRadius: radii.card,
+    borderCurve: 'continuous',
+    padding: spacing.base,
+  },
+  warmBannerText: {
+    ...typography.caption,
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.textEspresso,
+  },
+  rouletteSection: {
+    gap: spacing.md,
+  },
+  rouletteButton: {
+    minHeight: 52,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfacePaper,
+    borderColor: colors.sageCta,
+    borderWidth: 1.5,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+  },
+  rouletteButtonText: {
+    ...typography.button,
+    color: colors.sageCta,
+  },
+  rouletteCard: {
+    backgroundColor: colors.surfacePaper,
+    borderColor: colors.sageAccent,
+    borderWidth: 1.5,
+    borderRadius: radii.card,
+    borderCurve: 'continuous',
+    padding: spacing.lg,
+    alignItems: 'center',
+    gap: spacing.sm,
+    boxShadow: shadows.elevated,
+  },
+  decisionCard: {
+    backgroundColor: colors.surfacePaper,
+    borderColor: colors.sageAccent,
+    borderWidth: 1.5,
+    borderRadius: radii.card,
+    borderCurve: 'continuous',
+    padding: spacing.gutter,
+    gap: spacing.sm,
+    boxShadow: shadows.elevated,
+  },
+  decisionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  decisionEyebrow: {
+    ...typography.caption,
+    fontSize: 14,
+    color: colors.sageCta,
+  },
+  dismissSmallButton: {
+    width: layout.minTouchTarget,
+    height: layout.minTouchTarget,
+    marginRight: -12,
+    marginVertical: -10,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  decisionActionsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    paddingTop: spacing.xs,
+  },
+  decisionPrimaryButton: {
+    flex: 1,
+    minWidth: 148,
+    minHeight: layout.minTouchTarget,
+    borderRadius: radii.pill,
+    backgroundColor: colors.sageCta,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.base,
+  },
+  decisionSecondaryButton: {
+    minHeight: layout.minTouchTarget,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfaceSand,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.base,
+  },
+  decisionSecondaryText: {
+    ...typography.button,
+    fontSize: 15,
+    color: colors.textEspresso,
+  },
+  stateCard: {
+    backgroundColor: colors.surfacePaper,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    borderRadius: radii.sheet,
+    borderCurve: 'continuous',
+    padding: spacing.xl,
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  centeredText: {
+    textAlign: 'center',
+  },
+  emptyCopy: {
+    ...typography.body,
+    color: colors.textCocoa,
+  },
+  errorText: {
+    ...typography.body,
+    color: colors.errorClay,
+    textAlign: 'center',
+  },
+  retryButton: {
+    minHeight: layout.minTouchTarget,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfaceSand,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  retryButtonText: {
+    ...typography.button,
+    color: colors.textEspresso,
+  },
+  sectionBlock: {
+    gap: spacing.md,
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  softPlaceholderCard: {
+    backgroundColor: colors.surfaceSand,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    borderRadius: radii.card,
+    borderCurve: 'continuous',
+    padding: spacing.base,
+  },
+  taskList: {
+    gap: spacing.md,
+  },
+  taskCard: {
+    backgroundColor: colors.surfacePaper,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    borderRadius: radii.card,
+    borderCurve: 'continuous',
+    padding: spacing.base,
+    gap: spacing.md,
+  },
+  taskCardTop3: {
+    borderColor: colors.sageAccent,
+    borderWidth: 1.5,
+  },
+  taskCardTopRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+  },
+  checkTouchArea: {
+    width: layout.minTouchTarget,
+    height: layout.minTouchTarget,
+    marginLeft: -10,
+    marginTop: -10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkCircle: {
+    width: 26,
+    height: 26,
+    borderRadius: radii.pill,
+    borderColor: colors.borderLinen,
+    borderWidth: 1.5,
+    backgroundColor: colors.surfaceSand,
+  },
+  checkCircleDone: {
+    width: 26,
+    height: 26,
+    borderRadius: radii.pill,
+    borderColor: colors.sageCta,
+    borderWidth: 1.5,
+    backgroundColor: colors.sageCta,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  taskTitleCol: {
+    flex: 1,
+    gap: spacing.xs + 2,
+  },
+  taskTitle: {
+    ...typography.body,
+    color: colors.textEspresso,
+  },
+  energyMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  energyTag: {
+    backgroundColor: colors.surfaceSand,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 3,
+  },
+  energyTagText: {
+    ...typography.caption,
+    fontSize: 12,
+    color: colors.textCocoa,
+  },
+  deleteIconButton: {
+    width: layout.minTouchTarget,
+    height: layout.minTouchTarget,
+    marginRight: -10,
+    marginTop: -10,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  taskActionsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  focusActionPill: {
+    minHeight: 44,
+    paddingHorizontal: spacing.base,
+    borderRadius: radii.pill,
+    backgroundColor: colors.sageCta,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  focusActionText: {
+    ...typography.caption,
+    fontSize: 14,
+    color: colors.textOnSage,
+  },
+  secondaryActionPill: {
+    minHeight: 44,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfaceSand,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  bucketActionPill: {
+    minHeight: 44,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfacePaper,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+  },
+  secondaryActionText: {
+    ...typography.caption,
+    fontSize: 14,
+    color: colors.textEspresso,
+  },
+  doneRow: {
+    minHeight: 56,
+    backgroundColor: colors.surfacePaper,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    borderRadius: radii.card,
+    borderCurve: 'continuous',
+    paddingHorizontal: spacing.base,
+    paddingVertical: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  doneTaskTitle: {
+    ...typography.body,
+    flex: 1,
+    color: colors.textCocoa,
+    textDecorationLine: 'line-through',
+  },
+  primaryButtonPressed: {
+    backgroundColor: colors.sageCtaPressed,
+  },
+  pressedOpacity: {
+    opacity: 0.8,
+  },
+});

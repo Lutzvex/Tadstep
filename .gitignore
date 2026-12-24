@@ -1,0 +1,21 @@
+# Environment secrets
+.env
+.env.local
+.env.*.local
+supabase/.env
+supabase/.env.local
+mobile/.env
+mobile/.env.local
+web/.env
+web/.env.local
+
+# Dependencies and build artifacts
+node_modules/
+.expo/
+.next/
+dist/
+build/
+
+# OS files
+.DS_Store
+Thumbs.db

@@ -1,0 +1,925 @@
+import { router, useFocusEffect } from 'expo-router';
+import { ListTree, Shuffle, X } from 'lucide-react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { AcornIcon } from '@/components/AcornIcon';
+import { MascotStage, type MascotMood } from '@/components/MascotStage';
+import { TadstepLogo } from '@/components/TadstepLogo';
+import { getTodayFocusSessionCount, initDatabase } from '@/db/schema';
+import { listTasks, type TaskRecord } from '@/db/tasks';
+import { type EnergyLevel, useCompanionStore } from '@/store/useCompanionStore';
+import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
+import {
+  triggerLightHaptic,
+  triggerSelectionHaptic,
+  triggerSuccessHaptic,
+} from '@/utils/haptics';
+import { useEffectiveReducedMotion } from '@/utils/motion';
+
+type FocusDuration = 5 | 15 | 25;
+
+const DURATION_OPTIONS: readonly FocusDuration[] = [5, 15, 25];
+
+const ENERGY_OPTIONS: readonly { id: EnergyLevel; label: string }[] = [
+  { id: 'low', label: 'Low' },
+  { id: 'medium', label: 'Medium' },
+  { id: 'high', label: 'High' },
+];
+
+const QUICK_WIN_BY_ENERGY: Record<EnergyLevel, string> = {
+  low: 'Drink a glass of water',
+  medium: 'Clear 3 things off desk',
+  high: 'Open the doc only',
+};
+
+const QUICK_WIN_FALLBACKS: readonly string[] = [
+  'Drink a glass of water',
+  'Clear 3 things off desk',
+  'Open the doc only',
+  'Stretch shoulders for 30s',
+  'Put 2 cups in the sink',
+];
+
+const PETTING_LINES: readonly string[] = [
+  'No rush at all. Sitting down together is already a win.',
+  'You do not have to finish it. Just start for two minutes.',
+  'Small steps count the same as big ones.',
+  'Starting is the loudest part. I will sit right here with you.',
+  'Half a task done beats waiting for the perfect mood.',
+  'One tiny step right now is plenty for today.',
+];
+
+export default function FocusTabScreen() {
+  const { width, height } = useWindowDimensions();
+  const reducedMotion = useEffectiveReducedMotion();
+
+  const hasCompletedOnboarding = useCompanionStore((state) => state.hasCompletedOnboarding);
+  const mascotId = useCompanionStore((state) => state.mascotId);
+  const mascotName = useCompanionStore((state) => state.mascotName);
+  const acorns = useCompanionStore((state) => state.acorns);
+  const totalFocusedMinutes = useCompanionStore((state) => state.totalFocusedMinutes);
+  const energyLevel = useCompanionStore((state) => state.energyLevel);
+  const dailyGoal = useCompanionStore((state) => state.dailyGoal);
+  const defaultFocusMinutes = useCompanionStore((state) => state.defaultFocusMinutes);
+  const setEnergyLevel = useCompanionStore((state) => state.setEnergyLevel);
+
+  const [taskInput, setTaskInput] = useState('');
+  const [inputFocused, setInputFocused] = useState(false);
+  const [selectedDuration, setSelectedDuration] = useState<FocusDuration>(
+    () => defaultFocusMinutes
+  );
+  const [transientMood, setTransientMood] = useState<'petted' | null>(null);
+  const [petBubbleText, setPetBubbleText] = useState<string | null>(null);
+  const [todaySessionCount, setTodaySessionCount] = useState(0);
+  const [pendingTasks, setPendingTasks] = useState<TaskRecord[]>([]);
+  const [pickerNotice, setPickerNotice] = useState<string | null>(null);
+  const [emptyNudge, setEmptyNudge] = useState<string | null>(null);
+
+  const petLineIndexRef = useRef(0);
+  const quickWinIndexRef = useRef(0);
+  const bubbleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const horizontalPadding =
+    width >= layout.tabletBreakpoint ? layout.tabletGutter : layout.screenGutter;
+  const mascotSize = height < 860 ? 'sm' : 'md';
+  const showWordmark = width >= 410;
+  const suggestedQuickWin = QUICK_WIN_BY_ENERGY[energyLevel];
+
+  const baseMood: MascotMood = energyLevel === 'low' ? 'low_energy' : 'idle';
+  const mascotMood: MascotMood = transientMood ?? baseMood;
+
+  const refreshHomeStats = useCallback(async () => {
+    try {
+      await initDatabase();
+      const [count, taskResult] = await Promise.all([
+        getTodayFocusSessionCount(),
+        listTasks({ runRollover: true }),
+      ]);
+      setTodaySessionCount(count);
+      setPendingTasks(taskResult.tasks.filter((item) => item.status === 'pending'));
+    } catch {
+      // Keep current counts if SQLite is briefly unavailable.
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (bubbleTimerRef.current) clearTimeout(bubbleTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    setSelectedDuration(defaultFocusMinutes);
+  }, [defaultFocusMinutes]);
+
+  // Re-sync daily goal count on mount and after onboarding replay so SQLite progress never appears reset.
+  useEffect(() => {
+    if (!hasCompletedOnboarding) return;
+    refreshHomeStats();
+  }, [hasCompletedOnboarding, refreshHomeStats, totalFocusedMinutes]);
+
+  useFocusEffect(
+    useCallback(() => {
+      refreshHomeStats();
+    }, [refreshHomeStats])
+  );
+
+  // Return to base mood automatically when Reduced Motion prevents onAnimationFinish from firing.
+  useEffect(() => {
+    if (!transientMood || !reducedMotion) return;
+    const timeout = setTimeout(() => setTransientMood(null), 1400);
+    return () => clearTimeout(timeout);
+  }, [reducedMotion, transientMood]);
+
+  const handleSelectEnergy = (nextLevel: EnergyLevel) => {
+    triggerSelectionHaptic();
+    setEnergyLevel(nextLevel);
+    setTransientMood(null);
+    setPickerNotice(null);
+    setEmptyNudge(null);
+    if (nextLevel === 'low') {
+      setSelectedDuration(5);
+    }
+  };
+
+  const handlePetMascot = () => {
+    triggerLightHaptic();
+    const line = PETTING_LINES[petLineIndexRef.current % PETTING_LINES.length];
+    petLineIndexRef.current += 1;
+
+    setTransientMood('petted');
+    setPetBubbleText(line);
+
+    if (bubbleTimerRef.current) {
+      clearTimeout(bubbleTimerRef.current);
+    }
+    bubbleTimerRef.current = setTimeout(() => {
+      setPetBubbleText(null);
+    }, 4500);
+  };
+
+  const handleSelectDuration = (minutes: FocusDuration) => {
+    triggerSelectionHaptic();
+    setSelectedDuration(minutes);
+    setTransientMood('petted');
+    setEmptyNudge(null);
+  };
+
+  const handlePickQuickWin = (idea: string) => {
+    triggerSelectionHaptic();
+    setTaskInput(idea);
+    setSelectedDuration(5);
+    setEmptyNudge(null);
+    setPickerNotice('2-minute quick win ready.');
+    setTransientMood('petted');
+  };
+
+  const handlePickForMe = () => {
+    Keyboard.dismiss();
+    triggerLightHaptic();
+    setEmptyNudge(null);
+
+    const currentTrimmed = taskInput.trim().toLowerCase();
+    const energyMatched = pendingTasks.filter(
+      (item) =>
+        item.energyLevel === energyLevel &&
+        item.title.trim().toLowerCase() !== currentTrimmed
+    );
+    const otherPending = pendingTasks.filter(
+      (item) => item.title.trim().toLowerCase() !== currentTrimmed
+    );
+
+    const chosenTask =
+      energyMatched.length > 0
+        ? energyMatched[Math.floor(Math.random() * energyMatched.length)]
+        : otherPending.length > 0
+          ? otherPending[Math.floor(Math.random() * otherPending.length)]
+          : pendingTasks[0] ?? null;
+
+    if (chosenTask) {
+      setTaskInput(chosenTask.title);
+      if (energyLevel === 'low') {
+        setSelectedDuration(5);
+      }
+      setPickerNotice('Picked from your Tasks list.');
+      setTransientMood('petted');
+      return;
+    }
+
+    const fallbackWin =
+      QUICK_WIN_FALLBACKS[quickWinIndexRef.current % QUICK_WIN_FALLBACKS.length];
+    quickWinIndexRef.current += 1;
+    setTaskInput(fallbackWin);
+    setSelectedDuration(5);
+    setPickerNotice('Picked a 2-minute quick win for you.');
+    setTransientMood('petted');
+  };
+
+  const handleClearTask = () => {
+    triggerSelectionHaptic();
+    setTaskInput('');
+    setEmptyNudge(null);
+    setPickerNotice(null);
+    setTransientMood(null);
+  };
+
+  const handleOpenRoom = () => {
+    Keyboard.dismiss();
+    triggerSelectionHaptic();
+    router.navigate('/(tabs)/room');
+  };
+
+  const handleStartQuietReset = () => {
+    Keyboard.dismiss();
+    setEmptyNudge(null);
+    triggerSuccessHaptic();
+    router.push({
+      pathname: '/session',
+      params: {
+        task: 'Quiet 5m reset',
+        duration: '5',
+      },
+    });
+  };
+
+  const handleStartFocusing = () => {
+    Keyboard.dismiss();
+    const trimmed = taskInput.trim();
+
+    if (!trimmed) {
+      triggerLightHaptic();
+      setPickerNotice(null);
+      setEmptyNudge('No task typed yet. Tap a starter above or start a quiet reset.');
+      setTransientMood('petted');
+      return;
+    }
+
+    setEmptyNudge(null);
+    triggerSuccessHaptic();
+    router.push({
+      pathname: '/session',
+      params: {
+        task: trimmed,
+        duration: String(selectedDuration),
+      },
+    });
+  };
+
+  const handleBreakIntoSteps = () => {
+    Keyboard.dismiss();
+    const trimmed = taskInput.trim();
+
+    if (!trimmed) {
+      triggerLightHaptic();
+      setPickerNotice(null);
+      setEmptyNudge('Type one task above or tap Pick for me so I can shrink it down.');
+      setTransientMood('petted');
+      return;
+    }
+
+    setEmptyNudge(null);
+    triggerSelectionHaptic();
+    router.push({
+      pathname: '/breakdown',
+      params: {
+        task: trimmed,
+        duration: String(selectedDuration),
+      },
+    });
+  };
+
+  const promptCopy =
+    energyLevel === 'low'
+      ? `Low battery days count too. Five gentle minutes with ${mascotName} is plenty.`
+      : energyLevel === 'high'
+        ? `Steady momentum right now. Pick one thing beside ${mascotName}.`
+        : `${mascotName} is at the desk whenever you are ready.`;
+
+  const isQuickWinActive =
+    taskInput.trim().toLowerCase() === suggestedQuickWin.toLowerCase();
+
+  return (
+    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        <View style={[styles.headerBar, { paddingHorizontal: horizontalPadding }]}>
+          <View style={styles.headerInner}>
+            <View style={styles.brandGroup}>
+              <TadstepLogo size={28} />
+              {showWordmark ? (
+                <Text style={styles.brandWordmark}>Tadstep</Text>
+              ) : null}
+            </View>
+
+            <View
+              accessible
+              accessibilityLabel={`${todaySessionCount} of ${dailyGoal} daily goal completed today`}
+              style={styles.progressPill}
+            >
+              <Text style={styles.progressPillText} maxFontSizeMultiplier={1.2}>
+                {todaySessionCount}/{dailyGoal} daily goal
+              </Text>
+            </View>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Open Cozy Room, ${acorns} acorns collected`}
+              hitSlop={layout.hitSlop}
+              onPress={handleOpenRoom}
+              style={({ pressed }) => [
+                styles.acornPill,
+                pressed ? styles.pillPressed : null,
+              ]}
+            >
+              <AcornIcon size={17} color={colors.terracotta} />
+              <Text style={styles.acornCount} maxFontSizeMultiplier={1.25}>
+                {acorns}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+
+        <ScrollView
+          contentInsetAdjustmentBehavior="automatic"
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingHorizontal: horizontalPadding },
+          ]}
+        >
+          <View style={styles.contentColumn}>
+            <View
+              accessibilityRole="radiogroup"
+              accessibilityLabel="Current energy level"
+              style={styles.energyRow}
+            >
+              {ENERGY_OPTIONS.map((option) => {
+                const isSelected = energyLevel === option.id;
+                return (
+                  <Pressable
+                    key={option.id}
+                    accessibilityRole="radio"
+                    accessibilityLabel={`${option.label} energy`}
+                    accessibilityState={{ checked: isSelected }}
+                    onPress={() => handleSelectEnergy(option.id)}
+                    style={({ pressed }) => [
+                      styles.energyPill,
+                      isSelected ? styles.energyPillActive : null,
+                      pressed ? styles.pillPressed : null,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.energyPillText,
+                        isSelected ? styles.energyPillTextActive : null,
+                      ]}
+                      maxFontSizeMultiplier={1.25}
+                    >
+                      {option.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <View style={styles.heroBlock}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Pet ${mascotName}`}
+                onPress={handlePetMascot}
+                style={({ pressed }) => [pressed ? styles.mascotPressed : null]}
+              >
+                <MascotStage
+                  mascotId={mascotId}
+                  mood={mascotMood}
+                  size={mascotSize}
+                  onMoodAnimationComplete={() => setTransientMood(null)}
+                />
+              </Pressable>
+
+              {petBubbleText ? (
+                <View accessibilityLiveRegion="polite" style={styles.petSpeechBubble}>
+                  <Text style={styles.petSpeechText}>{petBubbleText}</Text>
+                </View>
+              ) : (
+                <Text style={styles.promptText} numberOfLines={2}>
+                  {promptCopy}
+                </Text>
+              )}
+            </View>
+
+            <View style={styles.inputSection}>
+              <View
+                style={[
+                  styles.inputShell,
+                  inputFocused ? styles.inputShellFocused : null,
+                ]}
+              >
+                <TextInput
+                  accessibilityLabel="What is one thing you are avoiding right now"
+                  value={taskInput}
+                  onChangeText={(text) => {
+                    setTaskInput(text);
+                    if (emptyNudge) setEmptyNudge(null);
+                    if (pickerNotice) setPickerNotice(null);
+                  }}
+                  onFocus={() => setInputFocused(true)}
+                  onBlur={() => setInputFocused(false)}
+                  onSubmitEditing={handleStartFocusing}
+                  placeholder="What's one thing you're avoiding right now?"
+                  placeholderTextColor={colors.textCocoa}
+                  returnKeyType="done"
+                  multiline={false}
+                  maxLength={120}
+                  style={styles.textInput}
+                />
+
+                {taskInput.length > 0 ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Clear task input"
+                    hitSlop={layout.hitSlop}
+                    onPress={handleClearTask}
+                    style={({ pressed }) => [
+                      styles.iconButton,
+                      pressed ? styles.pillPressed : null,
+                    ]}
+                  >
+                    <X size={18} color={colors.textCocoa} strokeWidth={1.75} />
+                  </Pressable>
+                ) : null}
+              </View>
+
+              <View style={styles.quickIdeasRow}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Pick a task or quick win for me"
+                  onPress={handlePickForMe}
+                  style={({ pressed }) => [
+                    styles.pickForMeChip,
+                    pressed ? styles.pillPressed : null,
+                  ]}
+                >
+                  <Shuffle size={15} color={colors.sageCta} strokeWidth={2} />
+                  <Text style={styles.pickForMeText} maxFontSizeMultiplier={1.2}>
+                    Pick for me
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Fill quick win: ${suggestedQuickWin}`}
+                  accessibilityState={{ selected: isQuickWinActive }}
+                  onPress={() => handlePickQuickWin(suggestedQuickWin)}
+                  style={({ pressed }) => [
+                    styles.ideaChip,
+                    isQuickWinActive ? styles.ideaChipActive : null,
+                    pressed ? styles.pillPressed : null,
+                  ]}
+                >
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      styles.ideaChipText,
+                      isQuickWinActive ? styles.ideaChipTextActive : null,
+                    ]}
+                    maxFontSizeMultiplier={1.2}
+                  >
+                    {suggestedQuickWin}
+                  </Text>
+                </Pressable>
+              </View>
+
+              {pickerNotice ? (
+                <Text style={styles.pickerNoticeText}>{pickerNotice}</Text>
+              ) : null}
+
+              {emptyNudge ? (
+                <View accessibilityLiveRegion="polite" style={styles.warmNudgeCard}>
+                  <Text style={styles.warmNudgeText}>{emptyNudge}</Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Start a quiet 5 minute reset"
+                    onPress={handleStartQuietReset}
+                    style={({ pressed }) => [
+                      styles.resetActionPill,
+                      pressed ? styles.primaryButtonPressed : null,
+                    ]}
+                  >
+                    <Text style={styles.resetActionText} maxFontSizeMultiplier={1.25}>
+                      Start a quiet 5m reset
+                    </Text>
+                  </Pressable>
+                </View>
+              ) : null}
+            </View>
+
+            <View style={styles.durationSection}>
+              <Text style={styles.inputLabel}>Focus window</Text>
+              <View style={styles.durationRow}>
+                {DURATION_OPTIONS.map((minutes) => {
+                  const isSelected = selectedDuration === minutes;
+                  return (
+                    <Pressable
+                      key={minutes}
+                      accessibilityRole="radio"
+                      accessibilityLabel={`${minutes} minute focus session`}
+                      accessibilityState={{ checked: isSelected }}
+                      onPress={() => handleSelectDuration(minutes)}
+                      style={({ pressed }) => [
+                        styles.durationPill,
+                        isSelected ? styles.durationPillSelected : null,
+                        pressed ? styles.pillPressed : null,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.durationText,
+                          isSelected ? styles.durationTextSelected : null,
+                        ]}
+                        maxFontSizeMultiplier={1.3}
+                      >
+                        {minutes}m
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          </View>
+        </ScrollView>
+
+        <View style={[styles.footer, { paddingHorizontal: horizontalPadding }]}>
+          <View style={styles.footerInner}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Start focusing for ${selectedDuration} minutes`}
+              onPress={handleStartFocusing}
+              style={({ pressed }) => [
+                styles.primaryButton,
+                pressed ? styles.primaryButtonPressed : null,
+              ]}
+            >
+              <Text style={typography.button} maxFontSizeMultiplier={1.35}>
+                Start focusing
+              </Text>
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Break task into tiny steps"
+              onPress={handleBreakIntoSteps}
+              style={({ pressed }) => [
+                styles.secondaryLinkButton,
+                pressed ? styles.pillPressed : null,
+              ]}
+            >
+              <ListTree size={16} color={colors.sageCta} strokeWidth={1.9} />
+              <Text style={styles.secondaryLinkText} maxFontSizeMultiplier={1.3}>
+                Break it into tiny steps
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: colors.canvas,
+  },
+  flex: {
+    flex: 1,
+  },
+  headerBar: {
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.xs,
+    alignItems: 'center',
+  },
+  headerInner: {
+    width: '100%',
+    maxWidth: layout.maxContentWidth,
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  brandGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs + 2,
+  },
+  brandWordmark: {
+    ...typography.screenTitle,
+    fontSize: 20,
+    lineHeight: 24,
+  },
+  progressPill: {
+    minHeight: 36,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfaceSand,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    justifyContent: 'center',
+  },
+  progressPillText: {
+    ...typography.caption,
+    fontSize: 13,
+    color: colors.textEspresso,
+    fontVariant: ['tabular-nums'],
+  },
+  acornPill: {
+    minHeight: 44,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfaceSand,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  acornCount: {
+    ...typography.button,
+    fontSize: 15,
+    color: colors.textEspresso,
+    fontVariant: ['tabular-nums'],
+  },
+  pillPressed: {
+    opacity: 0.82,
+  },
+  mascotPressed: {
+    opacity: 0.92,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingTop: spacing.xs + 2,
+    paddingBottom: spacing.md,
+  },
+  contentColumn: {
+    width: '100%',
+    maxWidth: layout.maxContentWidth,
+    gap: spacing.md,
+  },
+  energyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'center',
+    gap: spacing.sm,
+    width: '100%',
+    maxWidth: 320,
+  },
+  energyPill: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfaceSand,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.sm,
+  },
+  energyPillActive: {
+    backgroundColor: colors.sageCta,
+    borderColor: colors.sageCta,
+  },
+  energyPillText: {
+    ...typography.caption,
+    fontSize: 14,
+    color: colors.textEspresso,
+  },
+  energyPillTextActive: {
+    color: colors.textOnSage,
+  },
+  heroBlock: {
+    alignItems: 'center',
+    gap: spacing.xs + 2,
+  },
+  promptText: {
+    ...typography.screenTitle,
+    fontSize: 20,
+    lineHeight: 26,
+    textAlign: 'center',
+    paddingHorizontal: spacing.xs,
+  },
+  petSpeechBubble: {
+    backgroundColor: colors.surfacePaper,
+    borderColor: colors.sageAccent,
+    borderWidth: 1.5,
+    borderRadius: radii.card,
+    borderCurve: 'continuous',
+    paddingHorizontal: spacing.base,
+    paddingVertical: spacing.sm + 2,
+    maxWidth: '94%',
+  },
+  petSpeechText: {
+    ...typography.body,
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.textEspresso,
+    textAlign: 'center',
+  },
+  inputSection: {
+    gap: spacing.sm,
+  },
+  inputLabel: {
+    ...typography.caption,
+    color: colors.textCocoa,
+  },
+  inputShell: {
+    minHeight: 50,
+    backgroundColor: colors.surfacePaper,
+    borderColor: colors.borderLinen,
+    borderWidth: 1.5,
+    borderRadius: radii.card,
+    borderCurve: 'continuous',
+    paddingLeft: spacing.base,
+    paddingRight: spacing.xs,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  inputShellFocused: {
+    borderColor: colors.sageCta,
+  },
+  textInput: {
+    ...typography.body,
+    flex: 1,
+    paddingVertical: spacing.sm + 2,
+    color: colors.textEspresso,
+  },
+  iconButton: {
+    width: layout.minTouchTarget,
+    height: layout.minTouchTarget,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pickerNoticeText: {
+    ...typography.caption,
+    color: colors.sageCta,
+  },
+  warmNudgeCard: {
+    backgroundColor: colors.surfaceSand,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    borderRadius: radii.card,
+    borderCurve: 'continuous',
+    padding: spacing.md,
+    gap: spacing.sm,
+    alignItems: 'flex-start',
+  },
+  warmNudgeText: {
+    ...typography.caption,
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.textEspresso,
+  },
+  resetActionPill: {
+    minHeight: 44,
+    borderRadius: radii.pill,
+    backgroundColor: colors.sageCta,
+    paddingHorizontal: spacing.base,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  resetActionText: {
+    ...typography.caption,
+    fontSize: 14,
+    color: colors.textOnSage,
+  },
+  quickIdeasRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  pickForMeChip: {
+    minHeight: 44,
+    paddingHorizontal: spacing.md + 2,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfacePaper,
+    borderColor: colors.sageCta,
+    borderWidth: 1.5,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    flexShrink: 0,
+  },
+  pickForMeText: {
+    ...typography.caption,
+    fontSize: 14,
+    color: colors.sageCta,
+  },
+  ideaChip: {
+    flex: 1,
+    minHeight: 44,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfaceSand,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ideaChipActive: {
+    backgroundColor: colors.sageCta,
+  },
+  ideaChipText: {
+    ...typography.caption,
+    fontSize: 14,
+    color: colors.textEspresso,
+  },
+  ideaChipTextActive: {
+    color: colors.textOnSage,
+  },
+  durationSection: {
+    gap: spacing.xs + 2,
+  },
+  durationRow: {
+    flexDirection: 'row',
+    gap: spacing.md,
+  },
+  durationPill: {
+    flex: 1,
+    minHeight: layout.minTouchTarget,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfaceSand,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+  },
+  durationPillSelected: {
+    backgroundColor: colors.sageCta,
+    borderColor: colors.sageCta,
+  },
+  durationText: {
+    ...typography.button,
+    color: colors.textEspresso,
+    fontVariant: ['tabular-nums'],
+  },
+  durationTextSelected: {
+    color: colors.textOnSage,
+  },
+  footer: {
+    paddingTop: spacing.sm + 2,
+    paddingBottom: spacing.sm + 2,
+    backgroundColor: colors.canvas,
+    borderTopColor: colors.borderLinen,
+    borderTopWidth: 1,
+    alignItems: 'center',
+  },
+  footerInner: {
+    width: '100%',
+    maxWidth: layout.maxContentWidth,
+    gap: spacing.xs,
+  },
+  primaryButton: {
+    minHeight: 50,
+    borderRadius: radii.pill,
+    backgroundColor: colors.sageCta,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.lg,
+  },
+  primaryButtonPressed: {
+    backgroundColor: colors.sageCtaPressed,
+  },
+  secondaryLinkButton: {
+    minHeight: 44,
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs + 2,
+    paddingHorizontal: spacing.base,
+  },
+  secondaryLinkText: {
+    ...typography.button,
+    fontSize: 15,
+    color: colors.sageCta,
+  },
+});
