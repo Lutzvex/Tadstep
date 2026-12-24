@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Bell, CalendarCheck, Check, ShieldCheck } from 'lucide-react-native';
+import { Bell, CalendarCheck, Check, ShieldCheck, X } from 'lucide-react-native';
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -15,6 +15,10 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { MascotStage } from '@/components/MascotStage';
 import { TadstepLogo } from '@/components/TadstepLogo';
 import {
+  getNotificationPermissionStatus,
+  syncScheduledReminders,
+} from '@/services/notifications';
+import {
   PRO_PAYWALL_UNAVAILABLE_MESSAGE,
   presentProPaywall,
   restoreProPurchases,
@@ -29,7 +33,6 @@ type PlanChoice = 'annual' | 'monthly';
 interface TimelineMilestone {
   id: string;
   dayLabel: string;
-  title: string;
   detail: string;
   icon: 'today' | 'reminder' | 'billing';
 }
@@ -37,25 +40,28 @@ interface TimelineMilestone {
 const TRIAL_TIMELINE: readonly TimelineMilestone[] = [
   {
     id: 'today',
-    dayLabel: 'Today · $0',
-    title: 'Full Tadstep Pro unlocked',
-    detail: 'Unlimited body doubling sessions, AI micro-steps, and your full Cozy Room.',
+    dayLabel: 'Today',
+    detail: 'Full Pro access · $0 due now',
     icon: 'today',
   },
   {
     id: 'day-12',
-    dayLabel: 'Day 12 · Reminder',
-    title: 'Friendly two-day heads-up',
-    detail: 'We notify you before anything bills so you never forget an active trial.',
+    dayLabel: 'Day 12',
+    detail: 'Friendly reminder before your trial ends',
     icon: 'reminder',
   },
   {
     id: 'day-14',
-    dayLabel: 'Day 14 · Billing starts',
-    title: 'Continue only if it helps',
-    detail: 'Cancel in one tap anytime before Day 14 and pay nothing.',
+    dayLabel: 'Day 14',
+    detail: 'Subscription starts · Cancel anytime',
     icon: 'billing',
   },
+];
+
+const UNLOCK_ITEMS: readonly string[] = [
+  'Unlimited AI Voice Brain Dump & Micro-Steps',
+  'All ADHD Focus Templates & Ambient Soundscapes',
+  'Full Cozy Room Collection & Home Screen Widget',
 ];
 
 export default function OnboardingPaywallScreen() {
@@ -64,6 +70,11 @@ export default function OnboardingPaywallScreen() {
 
   const mascotId = useCompanionStore((state) => state.mascotId);
   const mascotName = useCompanionStore((state) => state.mascotName);
+  const focusProfile = useCompanionStore((state) => state.focusProfile);
+  const firstWinTitle = useCompanionStore((state) => state.firstWinTitle);
+  const dailyReminderEnabled = useCompanionStore((state) => state.dailyReminderEnabled);
+  const dailyReminderTime = useCompanionStore((state) => state.dailyReminderTime);
+  const trialReminderEnabled = useCompanionStore((state) => state.trialReminderEnabled);
   const markTrialStartedIfUnset = useCompanionStore(
     (state) => state.markTrialStartedIfUnset
   );
@@ -75,6 +86,29 @@ export default function OnboardingPaywallScreen() {
 
   const horizontalPadding =
     width >= layout.tabletBreakpoint ? layout.tabletGutter : layout.screenGutter;
+  const safeName = mascotName.trim() || (mascotId === 'capybara' ? 'Bara' : 'Hazel');
+
+  const shortFirstWin =
+    firstWinTitle && firstWinTitle.length > 34
+      ? `${firstWinTitle.slice(0, 31).trim()}...`
+      : firstWinTitle;
+
+  const scheduleDay12ReminderIfAllowed = async (startedAtIso: string) => {
+    try {
+      const permission = await getNotificationPermissionStatus();
+      if (permission === 'granted' && trialReminderEnabled) {
+        await syncScheduledReminders({
+          dailyEnabled: dailyReminderEnabled,
+          dailyTime: dailyReminderTime,
+          trialEnabled: trialReminderEnabled,
+          companionName: safeName,
+          trialStartedAt: startedAtIso,
+        });
+      }
+    } catch {
+      // Keep onboarding navigation smooth if notification scheduling fails.
+    }
+  };
 
   const handleSelectPlan = (plan: PlanChoice) => {
     triggerSelectionHaptic();
@@ -91,7 +125,8 @@ export default function OnboardingPaywallScreen() {
     if (isBusy) return;
 
     if (isPro) {
-      markTrialStartedIfUnset();
+      const startedIso = markTrialStartedIfUnset();
+      void scheduleDay12ReminderIfAllowed(startedIso);
       triggerSuccessHaptic();
       router.push('/(onboarding)/setup-permissions');
       return;
@@ -104,14 +139,15 @@ export default function OnboardingPaywallScreen() {
     setIsBusy(false);
 
     if (outcome === 'purchased' || outcome === 'restored') {
-      markTrialStartedIfUnset();
+      const startedIso = markTrialStartedIfUnset();
+      void scheduleDay12ReminderIfAllowed(startedIso);
       triggerSuccessHaptic();
       router.push('/(onboarding)/setup-permissions');
       return;
     }
 
     if (outcome === 'cancelled') {
-      setStatusMessage('No rush. You can continue with the free plan anytime.');
+      setStatusMessage('No rush. You can continue with the free version anytime.');
       return;
     }
 
@@ -126,7 +162,8 @@ export default function OnboardingPaywallScreen() {
     setIsBusy(false);
 
     if (result.isPro) {
-      markTrialStartedIfUnset();
+      const startedIso = markTrialStartedIfUnset();
+      void scheduleDay12ReminderIfAllowed(startedIso);
       triggerSuccessHaptic();
       router.push('/(onboarding)/setup-permissions');
       return;
@@ -139,10 +176,43 @@ export default function OnboardingPaywallScreen() {
     ? 'Continue with Tadstep Pro'
     : 'Start 14-day free trial';
 
+  const heroSubtitle = shortFirstWin
+    ? `Your first win ("${shortFirstWin}") is ready. Try Tadstep Pro free for 14 days beside ${safeName}.`
+    : focusProfile?.archetypeTitle
+      ? `Built for ${focusProfile.archetypeTitle}. Keep ${safeName} beside you free for 14 days.`
+      : `Keep ${safeName} beside you every day, with zero surprise charges.`;
+
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+      <View style={[styles.topBar, { paddingHorizontal: horizontalPadding }]}>
+        <View style={styles.topBarInner}>
+          <View style={styles.brandRow}>
+            <TadstepLogo size={28} />
+            <Text style={styles.brandWordmark}>Tadstep Pro</Text>
+          </View>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Close and continue with free version"
+            disabled={isBusy}
+            hitSlop={layout.hitSlop}
+            onPress={handleContinueFree}
+            style={({ pressed }) => [
+              styles.closeButton,
+              pressed ? styles.planCardPressed : null,
+            ]}
+          >
+            <X size={20} color={colors.textCocoa} strokeWidth={1.9} />
+          </Pressable>
+        </View>
+      </View>
+
       <ScrollView
+        style={styles.scrollView}
         contentInsetAdjustmentBehavior="automatic"
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        overScrollMode="never"
         contentContainerStyle={[
           styles.scrollContent,
           { paddingHorizontal: horizontalPadding },
@@ -150,20 +220,22 @@ export default function OnboardingPaywallScreen() {
       >
         <View style={styles.contentColumn}>
           <View style={styles.heroBlock}>
-            <View style={styles.brandRow}>
-              <TadstepLogo size={30} />
-              <Text style={styles.brandWordmark}>Tadstep Pro</Text>
-            </View>
             <MascotStage mascotId={mascotId} mood="celebrating" size="sm" />
+            {focusProfile?.archetypeTitle ? (
+              <View style={styles.archetypePill}>
+                <Text style={styles.archetypePillText} maxFontSizeMultiplier={1.2}>
+                  {focusProfile.archetypeTitle}
+                </Text>
+              </View>
+            ) : null}
             <Text style={[typography.display, styles.centeredText]}>
-              Try Tadstep Pro free for 14 days
+              Your gentle plan is ready
             </Text>
-            <Text style={styles.subtitle}>
-              Keep {mascotName} beside you every day, with zero surprise charges.
-            </Text>
+            <Text style={styles.subtitle}>{heroSubtitle}</Text>
           </View>
 
           <View style={styles.timelineCard}>
+            <Text style={styles.cardSectionTitle}>How your 14-day free trial works</Text>
             {TRIAL_TIMELINE.map((item, index) => {
               const isLast = index === TRIAL_TIMELINE.length - 1;
               return (
@@ -192,7 +264,6 @@ export default function OnboardingPaywallScreen() {
 
                   <View style={[styles.timelineCopy, !isLast ? styles.timelineCopySpaced : null]}>
                     <Text style={styles.timelineDay}>{item.dayLabel}</Text>
-                    <Text style={styles.timelineTitle}>{item.title}</Text>
                     <Text style={styles.timelineDetail}>{item.detail}</Text>
                   </View>
                 </View>
@@ -200,10 +271,24 @@ export default function OnboardingPaywallScreen() {
             })}
           </View>
 
+          <View style={styles.unlockCard}>
+            <Text style={styles.cardSectionTitle}>What you unlock</Text>
+            <View style={styles.unlockList}>
+              {UNLOCK_ITEMS.map((item) => (
+                <View key={item} style={styles.unlockRow}>
+                  <View style={styles.unlockCheck}>
+                    <Check size={13} color={colors.textOnSage} strokeWidth={2.4} />
+                  </View>
+                  <Text style={styles.unlockText}>{item}</Text>
+                </View>
+              ))}
+            </View>
+          </View>
+
           <View style={styles.planList}>
             <Pressable
               accessibilityRole="radio"
-              accessibilityLabel="Annual plan, 29 dollars and 99 cents per year, best value, save 50 percent"
+              accessibilityLabel="Annual plan, 29.99 per year, best value, save 50 percent, 14-day free trial"
               accessibilityState={{ checked: selectedPlan === 'annual' }}
               onPress={() => handleSelectPlan('annual')}
               style={({ pressed }) => [
@@ -216,7 +301,7 @@ export default function OnboardingPaywallScreen() {
                 <View style={styles.planTitleWrap}>
                   <Text style={typography.cardTitle}>Annual</Text>
                   <View style={styles.bestValueBadge}>
-                    <Text style={styles.bestValueText} maxFontSizeMultiplier={1.25}>
+                    <Text style={styles.bestValueText} maxFontSizeMultiplier={1.2}>
                       Best value · Save 50%
                     </Text>
                   </View>
@@ -234,15 +319,15 @@ export default function OnboardingPaywallScreen() {
                 </View>
               </View>
 
-              <Text style={styles.planPrice}>$29.99 / year</Text>
+              <Text style={styles.planPrice}>$29.99/yr</Text>
               <Text style={typography.caption}>
-                About $2.50 per month after your 14-day free trial.
+                ~$2.50/mo, less than a cup of coffee · 14-day free trial
               </Text>
             </Pressable>
 
             <Pressable
               accessibilityRole="radio"
-              accessibilityLabel="Monthly plan, 4 dollars and 99 cents per month"
+              accessibilityLabel="Monthly plan, 4.99 per month, 14-day free trial"
               accessibilityState={{ checked: selectedPlan === 'monthly' }}
               onPress={() => handleSelectPlan('monthly')}
               style={({ pressed }) => [
@@ -266,17 +351,17 @@ export default function OnboardingPaywallScreen() {
                 </View>
               </View>
 
-              <Text style={styles.planPrice}>$4.99 / month</Text>
+              <Text style={styles.planPrice}>$4.99/mo</Text>
               <Text style={typography.caption}>
-                Flexible month-to-month after your 14-day free trial.
+                Flexible month-to-month · 14-day free trial
               </Text>
             </Pressable>
           </View>
 
           {statusMessage ? (
-            <Text accessibilityRole="alert" style={styles.statusNotice}>
-              {statusMessage}
-            </Text>
+            <View accessibilityLiveRegion="polite" style={styles.statusNoticeCard}>
+              <Text style={styles.statusNotice}>{statusMessage}</Text>
+            </View>
           ) : null}
         </View>
       </ScrollView>
@@ -306,7 +391,7 @@ export default function OnboardingPaywallScreen() {
             {isBusy ? (
               <ActivityIndicator size="small" color={colors.textOnSage} />
             ) : (
-              <Text style={typography.button} maxFontSizeMultiplier={1.35}>
+              <Text style={typography.button} maxFontSizeMultiplier={1.2}>
                 {primaryLabel}
               </Text>
             )}
@@ -315,7 +400,7 @@ export default function OnboardingPaywallScreen() {
           <View style={styles.secondaryLinksRow}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Continue with free plan"
+              accessibilityLabel="Continue with free version"
               disabled={isBusy}
               onPress={handleContinueFree}
               style={({ pressed }) => [
@@ -323,14 +408,14 @@ export default function OnboardingPaywallScreen() {
                 pressed ? styles.planCardPressed : null,
               ]}
             >
-              <Text style={styles.secondaryLinkText} maxFontSizeMultiplier={1.3}>
-                Continue free
+              <Text style={styles.secondaryLinkText} maxFontSizeMultiplier={1.2}>
+                Continue with free version
               </Text>
             </Pressable>
 
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Restore previous purchases"
+              accessibilityLabel="Restore purchases"
               disabled={isBusy}
               onPress={handleRestore}
               style={({ pressed }) => [
@@ -338,7 +423,7 @@ export default function OnboardingPaywallScreen() {
                 pressed ? styles.planCardPressed : null,
               ]}
             >
-              <Text style={styles.secondaryLinkText} maxFontSizeMultiplier={1.3}>
+              <Text style={styles.secondaryLinkText} maxFontSizeMultiplier={1.2}>
                 Restore purchases
               </Text>
             </Pressable>
@@ -358,20 +443,18 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.canvas,
   },
-  scrollContent: {
-    flexGrow: 1,
+  topBar: {
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xs,
     alignItems: 'center',
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.lg,
   },
-  contentColumn: {
+  topBarInner: {
     width: '100%',
     maxWidth: layout.maxContentWidth,
-    gap: spacing.lg,
-  },
-  heroBlock: {
+    minHeight: layout.minTouchTarget,
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
+    justifyContent: 'space-between',
   },
   brandRow: {
     flexDirection: 'row',
@@ -380,16 +463,61 @@ const styles = StyleSheet.create({
   },
   brandWordmark: {
     ...typography.screenTitle,
-    fontSize: 20,
-    lineHeight: 26,
+    fontSize: 19,
+    lineHeight: 24,
+  },
+  closeButton: {
+    width: layout.minTouchTarget,
+    height: layout.minTouchTarget,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfaceSand,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    alignItems: 'center',
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.xl,
+  },
+  contentColumn: {
+    width: '100%',
+    maxWidth: layout.maxContentWidth,
+    gap: spacing.base,
+  },
+  heroBlock: {
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  archetypePill: {
+    backgroundColor: colors.terracotta,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 5,
+  },
+  archetypePillText: {
+    ...typography.caption,
+    fontSize: 13,
+    color: colors.textOnTerracotta,
   },
   centeredText: {
     textAlign: 'center',
   },
   subtitle: {
     ...typography.body,
+    fontSize: 15,
+    lineHeight: 22,
     color: colors.textCocoa,
     textAlign: 'center',
+  },
+  cardSectionTitle: {
+    ...typography.cardTitle,
+    fontSize: 16,
+    lineHeight: 22,
+    marginBottom: spacing.xs,
   },
   timelineCard: {
     backgroundColor: colors.surfacePaper,
@@ -397,19 +525,20 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: radii.card,
     borderCurve: 'continuous',
-    padding: spacing.gutter,
+    padding: spacing.base,
+    gap: spacing.xs,
   },
   timelineRow: {
     flexDirection: 'row',
-    gap: spacing.base,
+    gap: spacing.md,
   },
   timelineRail: {
     alignItems: 'center',
-    width: 34,
+    width: 32,
   },
   timelineDot: {
-    width: 34,
-    height: 34,
+    width: 32,
+    height: 32,
     borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
@@ -428,31 +557,62 @@ const styles = StyleSheet.create({
   timelineLine: {
     width: 2,
     flex: 1,
-    minHeight: 24,
+    minHeight: 16,
     backgroundColor: colors.sageAccent,
-    marginVertical: spacing.xs,
+    marginVertical: 3,
   },
   timelineCopy: {
     flex: 1,
+    justifyContent: 'center',
     gap: 2,
   },
   timelineCopySpaced: {
-    paddingBottom: spacing.base,
+    paddingBottom: spacing.md,
   },
   timelineDay: {
-    ...typography.caption,
-    color: colors.sageCta,
-  },
-  timelineTitle: {
     ...typography.cardTitle,
-    fontSize: 16,
-    lineHeight: 22,
+    fontSize: 15,
+    lineHeight: 20,
+    color: colors.textEspresso,
   },
   timelineDetail: {
     ...typography.body,
     fontSize: 14,
     lineHeight: 20,
     color: colors.textCocoa,
+  },
+  unlockCard: {
+    backgroundColor: colors.surfacePaper,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    borderRadius: radii.card,
+    borderCurve: 'continuous',
+    padding: spacing.base,
+    gap: spacing.sm,
+  },
+  unlockList: {
+    gap: spacing.sm + 2,
+  },
+  unlockRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm + 2,
+  },
+  unlockCheck: {
+    width: 22,
+    height: 22,
+    borderRadius: radii.pill,
+    backgroundColor: colors.sageCta,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 1,
+  },
+  unlockText: {
+    ...typography.body,
+    fontSize: 14,
+    lineHeight: 20,
+    flex: 1,
+    color: colors.textEspresso,
   },
   planList: {
     gap: spacing.md,
@@ -515,8 +675,18 @@ const styles = StyleSheet.create({
     fontSize: 22,
     lineHeight: 28,
   },
+  statusNoticeCard: {
+    backgroundColor: colors.surfaceSand,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    borderRadius: radii.card,
+    borderCurve: 'continuous',
+    padding: spacing.md,
+  },
   statusNotice: {
     ...typography.caption,
+    fontSize: 14,
+    lineHeight: 20,
     color: colors.textEspresso,
     textAlign: 'center',
   },
@@ -530,7 +700,7 @@ const styles = StyleSheet.create({
   footerInner: {
     width: '100%',
     maxWidth: layout.maxContentWidth,
-    gap: spacing.sm,
+    gap: spacing.xs + 2,
   },
   primaryButton: {
     minHeight: 52,
@@ -550,11 +720,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: spacing.md,
+    gap: spacing.sm,
+    flexWrap: 'wrap',
   },
   secondaryLink: {
-    minHeight: 44,
-    paddingHorizontal: spacing.sm,
+    minHeight: layout.minTouchTarget,
+    paddingHorizontal: spacing.xs,
     justifyContent: 'center',
   },
   secondaryLinkText: {

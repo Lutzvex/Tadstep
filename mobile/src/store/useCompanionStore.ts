@@ -4,8 +4,13 @@ import { create } from 'zustand';
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
 
 import type { FocusArchetype, QuizAnswers } from '@/utils/focusBlueprint';
+import {
+  createFocusProfile,
+  type FocusProfile,
+  getFocusProfileInsights,
+} from '@/utils/focusProfile';
 
-export type { FocusArchetype, QuizAnswers };
+export type { FocusArchetype, FocusProfile, QuizAnswers };
 
 export type MascotId = 'squirrel' | 'capybara';
 
@@ -77,6 +82,8 @@ export interface CompanionPersistedState {
   defaultFocusMinutes: DefaultFocusMinutes;
   quizAnswers: QuizAnswers | null;
   focusArchetype: FocusArchetype | null;
+  focusProfile: FocusProfile | null;
+  firstWinTitle: string | null;
   hapticsEnabled: boolean;
   reduceMotionOverride: boolean;
   dailyReminderEnabled: boolean;
@@ -113,6 +120,9 @@ export interface CompanionStore extends CompanionPersistedState {
   dismissWelcomeBack: () => void;
   saveQuizBlueprint: (answers: QuizAnswers, archetype: FocusArchetype) => void;
   applyBlueprintDefaults: (archetype: FocusArchetype) => void;
+  setFocusProfile: (profile: FocusProfile) => void;
+  setFocusProfileCommittedAt: (committedAtIso: string) => void;
+  setFirstWinTitle: (title: string | null) => void;
   recordFocusProgress: (focusedMinutes: number, bonusAcorns?: number) => number;
   addAcorns: (amount: number) => void;
   unlockRoomItem: (itemId: string, cost: number) => boolean;
@@ -174,6 +184,8 @@ const initialPersistedState: CompanionPersistedState = {
   defaultFocusMinutes: 5,
   quizAnswers: null,
   focusArchetype: null,
+  focusProfile: null,
+  firstWinTitle: null,
   hapticsEnabled: true,
   reduceMotionOverride: false,
   dailyReminderEnabled: false,
@@ -302,6 +314,37 @@ export const useCompanionStore = create<CompanionStore>()(
           selectedSoundscape: archetype.recommendedSoundscape,
         }),
 
+      setFocusProfile: (focusProfile) =>
+        set((state) => {
+          const insights = getFocusProfileInsights(focusProfile, state.mascotName);
+          return {
+            focusProfile,
+            defaultFocusMinutes: insights.recommendedFocusWindow,
+            energyLevel: insights.recommendedEnergy,
+          };
+        }),
+
+      setFocusProfileCommittedAt: (committedAtIso) =>
+        set((state) => {
+          const baseProfile =
+            state.focusProfile ??
+            createFocusProfile({
+              primaryFriction: 'starting',
+              heavinessScore: 3,
+              peakWindow: 'unpredictable',
+              dailyGoalMinutes: 5,
+            });
+          return {
+            focusProfile: {
+              ...baseProfile,
+              committedAt: committedAtIso,
+            },
+          };
+        }),
+
+      setFirstWinTitle: (firstWinTitle) =>
+        set({ firstWinTitle: firstWinTitle ? firstWinTitle.trim() || null : null }),
+
       // Tiered focus rewards: 1 acorn for 1-9 min, 2 for 10-20 min, 3 for 21+ min.
       recordFocusProgress: (focusedMinutes, bonusAcorns = 0) => {
         const safeMinutes = Math.max(0, Math.floor(focusedMinutes));
@@ -375,7 +418,7 @@ export const useCompanionStore = create<CompanionStore>()(
     }),
     {
       name: 'tadstep-companion-store',
-      version: 7,
+      version: 8,
       storage: createJSONStorage(() => companionStorage),
       migrate: (persistedState): CompanionPersistedState => {
         const previous = (persistedState ?? {}) as Partial<CompanionPersistedState> & {
@@ -423,6 +466,12 @@ export const useCompanionStore = create<CompanionStore>()(
           defaultFocusMinutes: previous.defaultFocusMinutes ?? 5,
           quizAnswers: previous.quizAnswers ?? null,
           focusArchetype: previous.focusArchetype ?? null,
+          focusProfile: previous.focusProfile ?? null,
+          firstWinTitle:
+            typeof previous.firstWinTitle === 'string' &&
+            previous.firstWinTitle.trim().length > 0
+              ? previous.firstWinTitle.trim()
+              : null,
           hapticsEnabled: previous.hapticsEnabled ?? true,
           reduceMotionOverride: previous.reduceMotionOverride ?? false,
           dailyReminderEnabled: previous.dailyReminderEnabled ?? false,
@@ -454,6 +503,8 @@ export const useCompanionStore = create<CompanionStore>()(
         defaultFocusMinutes: state.defaultFocusMinutes,
         quizAnswers: state.quizAnswers,
         focusArchetype: state.focusArchetype,
+        focusProfile: state.focusProfile,
+        firstWinTitle: state.firstWinTitle,
         hapticsEnabled: state.hapticsEnabled,
         reduceMotionOverride: state.reduceMotionOverride,
         dailyReminderEnabled: state.dailyReminderEnabled,

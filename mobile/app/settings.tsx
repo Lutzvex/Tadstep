@@ -131,6 +131,7 @@ export default function SettingsScreen() {
   const mascotId = useCompanionStore((state) => state.mascotId);
   const mascotName = useCompanionStore((state) => state.mascotName);
   const authUser = useCompanionStore((state) => state.authUser);
+  const focusProfile = useCompanionStore((state) => state.focusProfile);
   const defaultFocusMinutes = useCompanionStore((state) => state.defaultFocusMinutes);
   const dailyGoal = useCompanionStore((state) => state.dailyGoal);
   const selectedSoundscape = useCompanionStore((state) => state.selectedSoundscape);
@@ -163,7 +164,6 @@ export default function SettingsScreen() {
   const markTrialStartedIfUnset = useCompanionStore(
     (state) => state.markTrialStartedIfUnset
   );
-  const reopenQuiz = useCompanionStore((state) => state.reopenQuiz);
   const resetAllState = useCompanionStore((state) => state.resetAllState);
 
   const [nicknameDraft, setNicknameDraft] = useState(mascotName);
@@ -447,9 +447,9 @@ export default function SettingsScreen() {
     );
   };
 
-  const handleRetakeQuiz = () => {
+  const handleRetakeCheckIn = () => {
     triggerSelectionHaptic();
-    reopenQuiz();
+    router.push('/focus-checkin');
   };
 
   const handleOpenPaywall = async () => {
@@ -769,17 +769,19 @@ export default function SettingsScreen() {
 
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Retake focus quiz"
-              onPress={handleRetakeQuiz}
+              accessibilityLabel="Retake Focus Check-In"
+              onPress={handleRetakeCheckIn}
               style={({ pressed }) => [
                 styles.navRow,
                 pressed ? styles.pressedOpacity : null,
               ]}
             >
               <View style={styles.flexCopy}>
-                <Text style={styles.navRowLabel}>Retake focus quiz</Text>
+                <Text style={styles.navRowLabel}>Retake Focus Check-In</Text>
                 <Text style={typography.caption}>
-                  Update your Calm Focus Blueprint anytime.
+                  {focusProfile?.archetypeTitle
+                    ? `Current rhythm: ${focusProfile.archetypeTitle}`
+                    : 'Update your Focus Rhythm Profile anytime.'}
                 </Text>
               </View>
               <ChevronRight size={18} color={colors.textCocoa} strokeWidth={1.8} />

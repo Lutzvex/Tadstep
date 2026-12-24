@@ -16,6 +16,8 @@ export default function OnboardingLayout() {
       <Stack.Screen name="companion" />
       <Stack.Screen name="quiz" />
       <Stack.Screen name="analysis" />
+      <Stack.Screen name="aha" />
+      <Stack.Screen name="commitment" />
       <Stack.Screen name="signup" />
       <Stack.Screen name="paywall" />
       <Stack.Screen name="setup-permissions" />

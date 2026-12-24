@@ -207,8 +207,11 @@ export default function CompanionOnboardingScreen() {
         </View>
 
         <ScrollView
+          style={styles.flex}
           contentInsetAdjustmentBehavior="automatic"
           keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          overScrollMode="never"
           contentContainerStyle={[
             styles.scrollContent,
             { paddingHorizontal: horizontalPadding },
@@ -401,7 +404,7 @@ export default function CompanionOnboardingScreen() {
                 pressed ? styles.primaryButtonPressed : null,
               ]}
             >
-              <Text style={typography.button} maxFontSizeMultiplier={1.35}>
+              <Text style={typography.button} maxFontSizeMultiplier={1.2}>
                 {ctaLabel}
               </Text>
             </Pressable>

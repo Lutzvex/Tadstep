@@ -43,7 +43,7 @@ export default function SignUpScreen() {
       router.back();
       return;
     }
-    router.replace('/(onboarding)/analysis');
+    router.replace('/(onboarding)/commitment');
   };
 
   const handleOpenLogin = () => {

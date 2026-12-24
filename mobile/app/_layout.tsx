@@ -99,6 +99,7 @@ export default function RootLayout() {
         <Stack.Protected guard={hasCompletedOnboarding}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="settings" options={{ headerShown: false }} />
+          <Stack.Screen name="focus-checkin" options={{ headerShown: false }} />
           <Stack.Screen
             name="breakdown"
             options={{

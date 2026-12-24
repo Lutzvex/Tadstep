@@ -1,6 +1,7 @@
 import { Redirect, router } from 'expo-router';
 import {
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -47,7 +48,16 @@ export default function WelcomeScreen() {
         </View>
       </View>
 
-      <View style={[styles.heroContainer, { paddingHorizontal: horizontalPadding }]}>
+      <ScrollView
+        style={styles.scrollView}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        overScrollMode="never"
+        contentContainerStyle={[
+          styles.heroContainer,
+          { paddingHorizontal: horizontalPadding },
+        ]}
+      >
         <View style={styles.heroColumn}>
           <MascotStage
             mascotId={mascotId}
@@ -65,7 +75,7 @@ export default function WelcomeScreen() {
             </Text>
           </View>
         </View>
-      </View>
+      </ScrollView>
 
       <View
         style={[
@@ -86,7 +96,7 @@ export default function WelcomeScreen() {
               pressed ? styles.primaryButtonPressed : null,
             ]}
           >
-            <Text style={typography.button} maxFontSizeMultiplier={1.35}>
+            <Text style={typography.button} maxFontSizeMultiplier={1.2}>
               Get started
             </Text>
           </Pressable>
@@ -129,8 +139,11 @@ const styles = StyleSheet.create({
     fontSize: 22,
     lineHeight: 28,
   },
-  heroContainer: {
+  scrollView: {
     flex: 1,
+  },
+  heroContainer: {
+    flexGrow: 1,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: spacing.lg,
