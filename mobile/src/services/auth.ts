@@ -43,6 +43,11 @@ export interface CurrentSessionResult {
   user: AuthUser | null;
 }
 
+export interface DeleteAccountResult {
+  ok: boolean;
+  error?: string;
+}
+
 interface ParsedFunctionError {
   message: string;
   retryAfterSeconds?: number;
@@ -482,6 +487,96 @@ export async function signInWithEmail(
     };
   } catch {
     return SERVER_UNREACHABLE_RESULT;
+  }
+}
+
+export async function deleteCurrentAccount(): Promise<DeleteAccountResult> {
+  if (!isAuthConfigured()) {
+    return {
+      ok: false,
+      error: SERVER_UNREACHABLE_MESSAGE,
+    };
+  }
+
+  const client = getSupabaseClient();
+  if (!client) {
+    return {
+      ok: false,
+      error: SERVER_UNREACHABLE_MESSAGE,
+    };
+  }
+
+  let session: Session | null = null;
+  try {
+    const { data: refreshed } = await client.auth.refreshSession();
+    session = refreshed?.session ?? null;
+  } catch {
+    session = null;
+  }
+
+  if (!session) {
+    try {
+      const { data: current } = await client.auth.getSession();
+      session = current?.session ?? null;
+    } catch {
+      session = null;
+    }
+  }
+
+  if (!session?.access_token) {
+    return {
+      ok: false,
+      error: 'Please log in again before deleting your account.',
+    };
+  }
+
+  try {
+    const { data, error } = await client.functions.invoke('delete-account', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${session.access_token}`,
+      },
+    });
+
+    if (error) {
+      const parsed = await extractEdgeFunctionError(
+        error,
+        'Unable to delete account right now. Please try again.'
+      );
+      logEdgeFunctionFailure('delete-account', parsed.status, parsed.message);
+      return {
+        ok: false,
+        error: parsed.message,
+      };
+    }
+
+    const payload = data as { ok?: unknown; error?: unknown } | null;
+    if (!payload?.ok) {
+      const message = formatAuthError(
+        typeof payload?.error === 'string' ? payload.error : undefined,
+        'Unable to delete account right now. Please try again.'
+      );
+      logEdgeFunctionFailure('delete-account', 200, message);
+      return {
+        ok: false,
+        error: message,
+      };
+    }
+
+    try {
+      await client.auth.signOut({ scope: 'local' });
+    } catch {
+      // Proceed even if local session teardown fails after server deletion.
+    }
+
+    return { ok: true };
+  } catch (err) {
+    const parsed = await extractEdgeFunctionError(err, SERVER_UNREACHABLE_MESSAGE);
+    logEdgeFunctionFailure('delete-account', parsed.status, parsed.message);
+    return {
+      ok: false,
+      error: parsed.message,
+    };
   }
 }
 

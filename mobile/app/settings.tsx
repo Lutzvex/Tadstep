@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  ExternalLink,
   Eye,
   EyeOff,
   Lock,
@@ -34,7 +35,11 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { SignUpFlow } from '@/components/SignUpFlow';
 import { TadstepLogo } from '@/components/TadstepLogo';
 import { clearAllLocalData } from '@/db/schema';
-import { signInWithEmail, signOutUser } from '@/services/auth';
+import {
+  deleteCurrentAccount,
+  signInWithEmail,
+  signOutUser,
+} from '@/services/auth';
 import {
   presentProPaywall,
   restoreProPurchases,
@@ -159,8 +164,10 @@ export default function SettingsScreen() {
   const [authModalNotice, setAuthModalNotice] = useState<string | null>(null);
 
   const [legalDoc, setLegalDoc] = useState<'privacy' | 'terms' | null>(null);
+  const [legalNotice, setLegalNotice] = useState<string | null>(null);
   const [deleteStep, setDeleteStep] = useState<0 | 1 | 2>(0);
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const isPro = isProEntitlement || unlockedProLocally;
   const isSignedIn = Boolean(authUser?.email);
@@ -364,9 +371,36 @@ export default function SettingsScreen() {
     }
   };
 
+  const handleOpenOnlineLegal = async (doc: 'privacy' | 'terms') => {
+    triggerSelectionHaptic();
+    setLegalNotice(null);
+    const targetUrl =
+      doc === 'privacy'
+        ? 'https://tadstep.app/privacy'
+        : 'https://tadstep.app/terms';
+    try {
+      await Linking.openURL(targetUrl);
+    } catch {
+      setLegalNotice(`Open ${targetUrl} in your browser anytime.`);
+    }
+  };
+
   const handleConfirmFullDelete = async () => {
     if (deleteBusy) return;
     setDeleteBusy(true);
+    setDeleteError(null);
+
+    if (isSignedIn) {
+      const result = await deleteCurrentAccount();
+      if (!result.ok) {
+        setDeleteBusy(false);
+        triggerLightHaptic();
+        setDeleteError(
+          result.error ?? 'Unable to delete account right now. Please try again.'
+        );
+        return;
+      }
+    }
 
     try {
       await clearAllLocalData();
@@ -374,14 +408,9 @@ export default function SettingsScreen() {
       // Continue resetting local store even if SQLite was not yet initialized.
     }
 
-    try {
-      await signOutUser();
-    } catch {
-      // Continue clearing local state when offline.
-    }
-
     setDeleteBusy(false);
     setDeleteStep(0);
+    setDeleteError(null);
     resetAllState();
   };
 
@@ -926,6 +955,7 @@ export default function SettingsScreen() {
               accessibilityLabel="Read Privacy Policy"
               onPress={() => {
                 triggerSelectionHaptic();
+                setLegalNotice(null);
                 setLegalDoc('privacy');
               }}
               style={({ pressed }) => [
@@ -942,6 +972,7 @@ export default function SettingsScreen() {
               accessibilityLabel="Read Terms of Service"
               onPress={() => {
                 triggerSelectionHaptic();
+                setLegalNotice(null);
                 setLegalDoc('terms');
               }}
               style={({ pressed }) => [
@@ -966,6 +997,7 @@ export default function SettingsScreen() {
               accessibilityLabel="Delete account and local data"
               onPress={() => {
                 triggerLightHaptic();
+                setDeleteError(null);
                 setDeleteStep(1);
               }}
               style={({ pressed }) => [
@@ -1213,17 +1245,49 @@ export default function SettingsScreen() {
               )}
             </ScrollView>
 
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Close legal document"
-              onPress={() => setLegalDoc(null)}
-              style={({ pressed }) => [
-                styles.primaryButton,
-                pressed ? styles.primaryPressed : null,
-              ]}
-            >
-              <Text style={typography.button}>Close</Text>
-            </Pressable>
+            {legalNotice ? (
+              <View style={styles.warmNotice}>
+                <Text style={styles.warmNoticeText}>{legalNotice}</Text>
+              </View>
+            ) : null}
+
+            <View style={styles.legalActionsBlock}>
+              {legalDoc ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    legalDoc === 'privacy'
+                      ? 'View Privacy Policy online'
+                      : 'View Terms of Service online'
+                  }
+                  onPress={() => handleOpenOnlineLegal(legalDoc)}
+                  style={({ pressed }) => [
+                    styles.onlineLegalButton,
+                    pressed ? styles.pressedOpacity : null,
+                  ]}
+                >
+                  <ExternalLink size={15} color={colors.sageCta} strokeWidth={1.85} />
+                  <Text style={styles.onlineLegalText} maxFontSizeMultiplier={1.25}>
+                    View online
+                  </Text>
+                </Pressable>
+              ) : null}
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close legal document"
+                onPress={() => {
+                  setLegalNotice(null);
+                  setLegalDoc(null);
+                }}
+                style={({ pressed }) => [
+                  styles.primaryButton,
+                  pressed ? styles.primaryPressed : null,
+                ]}
+              >
+                <Text style={typography.button}>Close</Text>
+              </Pressable>
+            </View>
           </View>
         </View>
       </Modal>
@@ -1233,14 +1297,20 @@ export default function SettingsScreen() {
         animationType="fade"
         visible={deleteStep > 0}
         onRequestClose={() => {
-          if (!deleteBusy) setDeleteStep(0);
+          if (!deleteBusy) {
+            setDeleteError(null);
+            setDeleteStep(0);
+          }
         }}
       >
         <View style={styles.modalOverlay}>
           <Pressable
             accessibilityLabel="Dismiss delete confirmation"
             onPress={() => {
-              if (!deleteBusy) setDeleteStep(0);
+              if (!deleteBusy) {
+                setDeleteError(null);
+                setDeleteStep(0);
+              }
             }}
             style={[StyleSheet.absoluteFill, styles.modalBackdrop]}
           />
@@ -1252,9 +1322,15 @@ export default function SettingsScreen() {
             </Text>
             <Text style={styles.legalText}>
               {deleteStep === 1
-                ? 'This removes all local sessions, tasks, Acorns, and signs you out.'
-                : 'All local progress, Cozy Room unlocks, and saved tasks will be permanently cleared on this device.'}
+                ? 'Deleting permanently removes your Tadstep account, focus history, tasks, and Acorn progress. Active App Store or Google Play subscriptions must be canceled separately in your device subscription settings.'
+                : 'This cannot be undone. Your Tadstep account, local sessions, tasks, Cozy Room unlocks, and Acorn progress will be permanently deleted. Remember to cancel any active App Store or Google Play subscription in device settings.'}
             </Text>
+
+            {deleteError ? (
+              <View accessibilityLiveRegion="polite" style={styles.warmNotice}>
+                <Text style={styles.deleteErrorText}>{deleteError}</Text>
+              </View>
+            ) : null}
 
             <View style={styles.modalActionRow}>
               <Pressable
@@ -1263,6 +1339,7 @@ export default function SettingsScreen() {
                 disabled={deleteBusy}
                 onPress={() => {
                   triggerSelectionHaptic();
+                  setDeleteError(null);
                   setDeleteStep(0);
                 }}
                 style={({ pressed }) => [
@@ -1279,6 +1356,7 @@ export default function SettingsScreen() {
                   accessibilityLabel="Continue to final delete confirmation"
                   onPress={() => {
                     triggerLightHaptic();
+                    setDeleteError(null);
                     setDeleteStep(2);
                   }}
                   style={({ pressed }) => [
@@ -1739,6 +1817,28 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 21,
     color: colors.textCocoa,
+  },
+  legalActionsBlock: {
+    gap: spacing.xs,
+  },
+  onlineLegalButton: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs + 2,
+    paddingHorizontal: spacing.base,
+  },
+  onlineLegalText: {
+    ...typography.button,
+    fontSize: 14,
+    color: colors.sageCta,
+  },
+  deleteErrorText: {
+    ...typography.caption,
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.errorClay,
   },
   modalActionRow: {
     flexDirection: 'row',

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check } from "lucide-react";
 import {
@@ -309,15 +310,40 @@ export function ClosingCtaSection({
               {landingCopy.navbar.brandName}
             </span>
           </a>
+
+          <nav
+            aria-label="Legal and support"
+            className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1"
+          >
+            <Link
+              href="/privacy"
+              className="inline-flex min-h-11 items-center text-sm font-medium text-sage-cta underline underline-offset-4 hover:text-sage-cta-hover"
+            >
+              Privacy Policy
+            </Link>
+            <Link
+              href="/terms"
+              className="inline-flex min-h-11 items-center text-sm font-medium text-sage-cta underline underline-offset-4 hover:text-sage-cta-hover"
+            >
+              Terms of Service
+            </Link>
+            <Link
+              href="/delete-account"
+              className="inline-flex min-h-11 items-center text-sm font-medium text-sage-cta underline underline-offset-4 hover:text-sage-cta-hover"
+            >
+              Delete Account
+            </Link>
+            <a
+              href={`mailto:${closingAndFooter.supportEmail}`}
+              className="inline-flex min-h-11 items-center text-sm font-medium text-sage-cta underline underline-offset-4 hover:text-sage-cta-hover"
+            >
+              {closingAndFooter.supportEmail}
+            </a>
+          </nav>
+
           <p className="text-sm text-ink-muted">
             {closingAndFooter.footerText}
           </p>
-          <a
-            href={`mailto:${closingAndFooter.supportEmail}`}
-            className="inline-flex min-h-11 items-center text-sm font-medium text-sage-cta underline underline-offset-4 hover:text-sage-cta-hover"
-          >
-            {closingAndFooter.supportEmail}
-          </a>
         </div>
       </footer>
     </>
