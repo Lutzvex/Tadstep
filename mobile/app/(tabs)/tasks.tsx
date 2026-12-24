@@ -4,6 +4,7 @@ import {
   ArrowUp,
   BookOpen,
   Check,
+  Clock,
   ListTree,
   Lock,
   Mic,
@@ -35,6 +36,11 @@ import { AcornIcon } from '@/components/AcornIcon';
 import { MascotStage } from '@/components/MascotStage';
 import { MicroLottie } from '@/components/MicroLottie';
 import { VoiceBrainDumpModal } from '@/components/VoiceBrainDumpModal';
+import {
+  getRoutineSummary,
+  ROUTINE_PLAYLISTS,
+  type RoutinePlaylist,
+} from '@/constants/routines';
 import {
   TASK_TEMPLATE_SEGMENTS,
   TASK_TEMPLATES,
@@ -113,6 +119,7 @@ export default function TasksTabScreen() {
 
   const mascotId = useCompanionStore((state) => state.mascotId);
   const energyLevel = useCompanionStore((state) => state.energyLevel);
+  const routineCustomizations = useCompanionStore((state) => state.routineCustomizations);
   const addAcorns = useCompanionStore((state) => state.addAcorns);
 
   const [tasks, setTasks] = useState<TaskRecord[]>([]);
@@ -135,6 +142,9 @@ export default function TasksTabScreen() {
   const [templateTarget, setTemplateTarget] = useState<TaskBucket>('top_3');
   const [templateNotice, setTemplateNotice] = useState<string | null>(null);
   const [templateBusy, setTemplateBusy] = useState(false);
+  const [routinesOpen, setRoutinesOpen] = useState(false);
+  const [routineNotice, setRoutineNotice] = useState<string | null>(null);
+  const [routineBusy, setRoutineBusy] = useState(false);
   const [unlockedProLocally, setUnlockedProLocally] = useState(false);
   const [voiceModalOpen, setVoiceModalOpen] = useState(false);
 
@@ -458,6 +468,39 @@ export default function TasksTabScreen() {
     }
   };
 
+  const handleOpenRoutineFromTasks = async (routine: RoutinePlaylist) => {
+    if (routineBusy) return;
+    setRoutineNotice(null);
+
+    if (routine.isPro && !isPro) {
+      triggerSelectionHaptic();
+      setRoutineBusy(true);
+      const outcome = await presentProPaywall();
+      setRoutineBusy(false);
+
+      if (outcome !== 'purchased' && outcome !== 'restored') {
+        setRoutineNotice(
+          outcome === 'cancelled'
+            ? 'No rush. Morning Launch and Study Warm-Up are always free.'
+            : PRO_PAYWALL_UNAVAILABLE_MESSAGE
+        );
+        return;
+      }
+
+      triggerSuccessHaptic();
+      setUnlockedProLocally(true);
+      refreshProStatus().catch(() => {});
+    } else {
+      triggerSelectionHaptic();
+    }
+
+    setRoutinesOpen(false);
+    router.push({
+      pathname: '/routine-runner',
+      params: { routineId: routine.id },
+    });
+  };
+
   const handleRunRoulette = (excludeTaskId?: string) => {
     Keyboard.dismiss();
     setRouletteNote(null);
@@ -603,6 +646,26 @@ export default function TasksTabScreen() {
             <View style={styles.topBarActions}>
               <Pressable
                 accessibilityRole="button"
+                accessibilityLabel="Open guided routines"
+                onPress={() => {
+                  Keyboard.dismiss();
+                  triggerSelectionHaptic();
+                  setRoutineNotice(null);
+                  setRoutinesOpen(true);
+                }}
+                style={({ pressed }) => [
+                  styles.templatesPill,
+                  pressed ? styles.pressedOpacity : null,
+                ]}
+              >
+                <Clock size={15} color={colors.sageCta} strokeWidth={1.9} />
+                <Text style={styles.templatesPillText} maxFontSizeMultiplier={1.2}>
+                  Routines
+                </Text>
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="button"
                 accessibilityLabel="Open ADHD task templates"
                 onPress={() => {
                   Keyboard.dismiss();
@@ -616,16 +679,10 @@ export default function TasksTabScreen() {
                 ]}
               >
                 <BookOpen size={15} color={colors.sageCta} strokeWidth={1.9} />
-                <Text style={styles.templatesPillText} maxFontSizeMultiplier={1.25}>
+                <Text style={styles.templatesPillText} maxFontSizeMultiplier={1.2}>
                   Templates
                 </Text>
               </Pressable>
-
-              <View style={styles.capPill}>
-                <Text style={styles.capPillText} maxFontSizeMultiplier={1.25}>
-                  Top 3: {pendingTop3.length}/{TOP_3_CAP}
-                </Text>
-              </View>
             </View>
           </View>
         </View>
@@ -1186,6 +1243,118 @@ export default function TasksTabScreen() {
                   );
                 }
               )}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        transparent
+        animationType="fade"
+        visible={routinesOpen}
+        onRequestClose={() => setRoutinesOpen(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <Pressable
+            accessibilityLabel="Close guided routines"
+            onPress={() => setRoutinesOpen(false)}
+            style={[StyleSheet.absoluteFill, styles.modalBackdrop]}
+          />
+          <View style={styles.modalSheet}>
+            <View style={styles.modalHeader}>
+              <Text style={typography.cardTitle}>Guided Routines</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close guided routines"
+                hitSlop={layout.hitSlop}
+                onPress={() => setRoutinesOpen(false)}
+                style={styles.modalCloseButton}
+              >
+                <X size={19} color={colors.textEspresso} strokeWidth={1.85} />
+              </Pressable>
+            </View>
+
+            <Text style={typography.caption}>
+              Step-by-step playlists with live projected finish times.
+            </Text>
+
+            {routineNotice ? (
+              <View accessibilityLiveRegion="polite" style={styles.warmBanner}>
+                <Text style={styles.warmBannerText}>{routineNotice}</Text>
+              </View>
+            ) : null}
+
+            <ScrollView
+              style={styles.templateListScroll}
+              showsVerticalScrollIndicator={false}
+              overScrollMode="never"
+              contentContainerStyle={styles.templateListContent}
+            >
+              {ROUTINE_PLAYLISTS.map((routine) => {
+                const locked = routine.isPro && !isPro;
+                const summary = getRoutineSummary(
+                  routine,
+                  routineCustomizations[routine.id]
+                );
+
+                return (
+                  <Pressable
+                    key={routine.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      locked
+                        ? `${routine.title}, Tadstep Pro routine`
+                        : `Start ${routine.title} routine`
+                    }
+                    disabled={routineBusy}
+                    onPress={() => {
+                      void handleOpenRoutineFromTasks(routine);
+                    }}
+                    style={({ pressed }) => [
+                      styles.templateCard,
+                      pressed ? styles.pressedOpacity : null,
+                    ]}
+                  >
+                    <View style={styles.templateTopRow}>
+                      <Text style={styles.templateTitle}>{routine.title}</Text>
+                      <View
+                        style={[
+                          styles.templateActionBadge,
+                          locked ? styles.templateProBadge : styles.templateAddBadge,
+                        ]}
+                      >
+                        {locked ? (
+                          <Lock
+                            size={12}
+                            color={colors.textOnTerracotta}
+                            strokeWidth={2}
+                          />
+                        ) : (
+                          <Play size={12} color={colors.textOnSage} strokeWidth={2.2} />
+                        )}
+                        <Text
+                          style={
+                            locked
+                              ? styles.templateProBadgeText
+                              : styles.templateAddBadgeText
+                          }
+                          maxFontSizeMultiplier={1.2}
+                        >
+                          {locked ? 'Pro' : 'Start'}
+                        </Text>
+                      </View>
+                    </View>
+
+                    <Text style={typography.caption}>
+                      {summary.stepCount} steps · {summary.totalMinutes}m total
+                    </Text>
+
+                    <Text style={styles.templateFirstStep} numberOfLines={2}>
+                      {routine.subtitle}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </ScrollView>
           </View>
         </View>

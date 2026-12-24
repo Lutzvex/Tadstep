@@ -1,5 +1,12 @@
 import { router, useFocusEffect } from 'expo-router';
-import { ListTree, Shuffle, X } from 'lucide-react-native';
+import {
+  ChevronRight,
+  ListTree,
+  Lock,
+  Play,
+  Shuffle,
+  X,
+} from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Keyboard,
@@ -19,14 +26,25 @@ import { AcornIcon } from '@/components/AcornIcon';
 import { MascotStage, type MascotMood } from '@/components/MascotStage';
 import { TadstepLogo } from '@/components/TadstepLogo';
 import {
+  getRoutineSummary,
+  ROUTINE_PLAYLISTS,
+  type RoutinePlaylist,
+} from '@/constants/routines';
+import {
   getTodayFocusSessionCount,
   getWeeklyFocusSummary,
   initDatabase,
   type WeeklyFocusSummary,
 } from '@/db/schema';
 import { listTasks, type TaskRecord } from '@/db/tasks';
+import {
+  PRO_PAYWALL_UNAVAILABLE_MESSAGE,
+  presentProPaywall,
+  useProStatus,
+} from '@/services/purchases';
 import { syncDeskBuddyWidget } from '@/services/widgetSync';
 import {
+  type DailyEnergyLevel,
   type EnergyLevel,
   getLocalDateKey,
   useCompanionStore,
@@ -39,14 +57,34 @@ import {
 } from '@/utils/haptics';
 import { useEffectiveReducedMotion } from '@/utils/motion';
 
-type FocusDuration = 5 | 15 | 25;
+type FocusDuration = 2 | 5 | 15 | 25;
 
-const DURATION_OPTIONS: readonly FocusDuration[] = [5, 15, 25];
+const DURATION_OPTIONS: readonly FocusDuration[] = [2, 5, 15, 25];
 
-const ENERGY_OPTIONS: readonly { id: EnergyLevel; label: string }[] = [
-  { id: 'low', label: 'Low' },
-  { id: 'medium', label: 'Medium' },
-  { id: 'high', label: 'High' },
+const DAILY_ENERGY_OPTIONS: readonly {
+  id: DailyEnergyLevel;
+  label: string;
+  suggestedMinutes: FocusDuration;
+  companionLine: string;
+}[] = [
+  {
+    id: 'foggy',
+    label: 'Foggy',
+    suggestedMinutes: 2,
+    companionLine: "Totally okay. Let's try a gentle 2-minute tiny start.",
+  },
+  {
+    id: 'steady',
+    label: 'Steady',
+    suggestedMinutes: 15,
+    companionLine: 'Nice rhythm. A 15-minute focus block or quick routine fits well.',
+  },
+  {
+    id: 'wired',
+    label: 'Wired',
+    suggestedMinutes: 25,
+    companionLine: 'Great spark. Channel it into a 25-minute deep dive before it scatters.',
+  },
 ];
 
 const QUICK_WIN_BY_ENERGY: Record<EnergyLevel, string> = {
@@ -75,6 +113,7 @@ const PETTING_LINES: readonly string[] = [
 export default function FocusTabScreen() {
   const { width, height } = useWindowDimensions();
   const reducedMotion = useEffectiveReducedMotion();
+  const { isPro: isProEntitlement, refresh: refreshProStatus } = useProStatus();
 
   const hasCompletedOnboarding = useCompanionStore((state) => state.hasCompletedOnboarding);
   const mascotId = useCompanionStore((state) => state.mascotId);
@@ -82,21 +121,35 @@ export default function FocusTabScreen() {
   const acorns = useCompanionStore((state) => state.acorns);
   const totalFocusedMinutes = useCompanionStore((state) => state.totalFocusedMinutes);
   const energyLevel = useCompanionStore((state) => state.energyLevel);
+  const dailyEnergy = useCompanionStore((state) => state.dailyEnergy);
+  const routineCustomizations = useCompanionStore((state) => state.routineCustomizations);
   const dailyGoal = useCompanionStore((state) => state.dailyGoal);
   const defaultFocusMinutes = useCompanionStore((state) => state.defaultFocusMinutes);
   const welcomeBackDaysAway = useCompanionStore((state) => state.welcomeBackDaysAway);
   const welcomeBackDismissedDate = useCompanionStore(
     (state) => state.welcomeBackDismissedDate
   );
-  const setEnergyLevel = useCompanionStore((state) => state.setEnergyLevel);
+  const setDailyEnergy = useCompanionStore((state) => state.setDailyEnergy);
   const recordDailyVisit = useCompanionStore((state) => state.recordDailyVisit);
   const dismissWelcomeBack = useCompanionStore((state) => state.dismissWelcomeBack);
+
+  const todayKey = getLocalDateKey();
+  const checkedEnergyToday =
+    dailyEnergy && dailyEnergy.date === todayKey ? dailyEnergy.level : null;
+  const activeEnergyConfig = checkedEnergyToday
+    ? DAILY_ENERGY_OPTIONS.find((item) => item.id === checkedEnergyToday) ?? null
+    : null;
 
   const [taskInput, setTaskInput] = useState('');
   const [inputFocused, setInputFocused] = useState(false);
   const [selectedDuration, setSelectedDuration] = useState<FocusDuration>(
-    () => defaultFocusMinutes
+    () => activeEnergyConfig?.suggestedMinutes ?? defaultFocusMinutes
   );
+  const [energyExpanded, setEnergyExpanded] = useState(false);
+  const [energyRewardNotice, setEnergyRewardNotice] = useState<string | null>(null);
+  const [routineNotice, setRoutineNotice] = useState<string | null>(null);
+  const [routineBusy, setRoutineBusy] = useState(false);
+  const [unlockedProLocally, setUnlockedProLocally] = useState(false);
   const [transientMood, setTransientMood] = useState<'petted' | null>(null);
   const [petBubbleText, setPetBubbleText] = useState<string | null>(null);
   const [todaySessionCount, setTodaySessionCount] = useState(0);
@@ -108,14 +161,17 @@ export default function FocusTabScreen() {
   const petLineIndexRef = useRef(0);
   const quickWinIndexRef = useRef(0);
   const bubbleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const rewardTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const isPro = isProEntitlement || unlockedProLocally;
   const horizontalPadding =
     width >= layout.tabletBreakpoint ? layout.tabletGutter : layout.screenGutter;
   const mascotSize = height < 860 ? 'sm' : 'md';
   const showWordmark = width >= 410;
   const suggestedQuickWin = QUICK_WIN_BY_ENERGY[energyLevel];
 
-  const baseMood: MascotMood = energyLevel === 'low' ? 'low_energy' : 'idle';
+  const baseMood: MascotMood =
+    checkedEnergyToday === 'foggy' || energyLevel === 'low' ? 'low_energy' : 'idle';
   const mascotMood: MascotMood = transientMood ?? baseMood;
 
   const refreshHomeStats = useCallback(async () => {
@@ -142,14 +198,17 @@ export default function FocusTabScreen() {
   useEffect(() => {
     return () => {
       if (bubbleTimerRef.current) clearTimeout(bubbleTimerRef.current);
+      if (rewardTimerRef.current) clearTimeout(rewardTimerRef.current);
     };
   }, []);
 
   useEffect(() => {
-    setSelectedDuration(defaultFocusMinutes);
-  }, [defaultFocusMinutes]);
+    if (!checkedEnergyToday) {
+      setSelectedDuration(defaultFocusMinutes);
+    }
+  }, [checkedEnergyToday, defaultFocusMinutes]);
 
-  // Re-sync daily goal count on mount and after onboarding replay so SQLite progress never appears reset.
+  // Re-sync daily goal count on mount and after focus progress so SQLite totals stay current.
   useEffect(() => {
     if (!hasCompletedOnboarding) return;
     refreshHomeStats();
@@ -168,15 +227,60 @@ export default function FocusTabScreen() {
     return () => clearTimeout(timeout);
   }, [reducedMotion, transientMood]);
 
-  const handleSelectEnergy = (nextLevel: EnergyLevel) => {
-    triggerSelectionHaptic();
-    setEnergyLevel(nextLevel);
-    setTransientMood(null);
+  const handleSelectDailyEnergy = (level: DailyEnergyLevel) => {
+    triggerLightHaptic();
+    const { awardedAcorns } = setDailyEnergy(level);
+    const chosen = DAILY_ENERGY_OPTIONS.find((item) => item.id === level);
+
+    if (chosen) {
+      setSelectedDuration(chosen.suggestedMinutes);
+    }
+
+    setEnergyExpanded(false);
+    setTransientMood(level === 'foggy' ? null : 'petted');
     setPickerNotice(null);
     setEmptyNudge(null);
-    if (nextLevel === 'low') {
-      setSelectedDuration(5);
+
+    if (awardedAcorns > 0) {
+      setEnergyRewardNotice(`+${awardedAcorns} Acorns earned for checking in today.`);
+      if (rewardTimerRef.current) clearTimeout(rewardTimerRef.current);
+      rewardTimerRef.current = setTimeout(() => {
+        setEnergyRewardNotice(null);
+      }, 3600);
     }
+  };
+
+  const handleOpenRoutine = async (routine: RoutinePlaylist) => {
+    if (routineBusy) return;
+    Keyboard.dismiss();
+    setRoutineNotice(null);
+
+    if (routine.isPro && !isPro) {
+      triggerSelectionHaptic();
+      setRoutineBusy(true);
+      const outcome = await presentProPaywall();
+      setRoutineBusy(false);
+
+      if (outcome !== 'purchased' && outcome !== 'restored') {
+        setRoutineNotice(
+          outcome === 'cancelled'
+            ? 'No rush. Morning Launch and Study Warm-Up are always free.'
+            : PRO_PAYWALL_UNAVAILABLE_MESSAGE
+        );
+        return;
+      }
+
+      triggerSuccessHaptic();
+      setUnlockedProLocally(true);
+      refreshProStatus().catch(() => {});
+    } else {
+      triggerSelectionHaptic();
+    }
+
+    router.push({
+      pathname: '/routine-runner',
+      params: { routineId: routine.id },
+    });
   };
 
   const handlePetMascot = () => {
@@ -331,8 +435,9 @@ export default function FocusTabScreen() {
     });
   };
 
-  const promptCopy =
-    energyLevel === 'low'
+  const promptCopy = activeEnergyConfig
+    ? activeEnergyConfig.companionLine
+    : energyLevel === 'low'
       ? `Low battery days count too. Five gentle minutes with ${mascotName} is plenty.`
       : energyLevel === 'high'
         ? `Steady momentum right now. Pick one thing beside ${mascotName}.`
@@ -340,9 +445,9 @@ export default function FocusTabScreen() {
 
   const isQuickWinActive =
     taskInput.trim().toLowerCase() === suggestedQuickWin.toLowerCase();
-  const todayKey = getLocalDateKey();
   const showWelcomeBack =
     welcomeBackDaysAway >= 3 && welcomeBackDismissedDate !== todayKey;
+  const showEnergyCard = !checkedEnergyToday || energyExpanded;
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
@@ -380,7 +485,7 @@ export default function FocusTabScreen() {
               ]}
             >
               <AcornIcon size={17} color={colors.terracotta} />
-              <Text style={styles.acornCount} maxFontSizeMultiplier={1.25}>
+              <Text style={styles.acornCount} maxFontSizeMultiplier={1.2}>
                 {acorns}
               </Text>
             </Pressable>
@@ -388,8 +493,11 @@ export default function FocusTabScreen() {
         </View>
 
         <ScrollView
+          style={styles.flex}
           contentInsetAdjustmentBehavior="automatic"
           keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          overScrollMode="never"
           contentContainerStyle={[
             styles.scrollContent,
             { paddingHorizontal: horizontalPadding },
@@ -415,7 +523,7 @@ export default function FocusTabScreen() {
                       pressed ? styles.primaryButtonPressed : null,
                     ]}
                   >
-                    <Text style={styles.welcomeBackPrimaryText} maxFontSizeMultiplier={1.25}>
+                    <Text style={styles.welcomeBackPrimaryText} maxFontSizeMultiplier={1.2}>
                       Start 5-min reset
                     </Text>
                   </Pressable>
@@ -428,47 +536,13 @@ export default function FocusTabScreen() {
                       pressed ? styles.pillPressed : null,
                     ]}
                   >
-                    <Text style={styles.welcomeBackDismissText} maxFontSizeMultiplier={1.25}>
+                    <Text style={styles.welcomeBackDismissText} maxFontSizeMultiplier={1.2}>
                       Dismiss
                     </Text>
                   </Pressable>
                 </View>
               </View>
             ) : null}
-
-            <View
-              accessibilityRole="radiogroup"
-              accessibilityLabel="Current energy level"
-              style={styles.energyRow}
-            >
-              {ENERGY_OPTIONS.map((option) => {
-                const isSelected = energyLevel === option.id;
-                return (
-                  <Pressable
-                    key={option.id}
-                    accessibilityRole="radio"
-                    accessibilityLabel={`${option.label} energy`}
-                    accessibilityState={{ checked: isSelected }}
-                    onPress={() => handleSelectEnergy(option.id)}
-                    style={({ pressed }) => [
-                      styles.energyPill,
-                      isSelected ? styles.energyPillActive : null,
-                      pressed ? styles.pillPressed : null,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.energyPillText,
-                        isSelected ? styles.energyPillTextActive : null,
-                      ]}
-                      maxFontSizeMultiplier={1.25}
-                    >
-                      {option.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
 
             <View style={styles.heroBlock}>
               <Pressable
@@ -495,6 +569,81 @@ export default function FocusTabScreen() {
                 </Text>
               )}
             </View>
+
+            {showEnergyCard ? (
+              <View style={styles.energyCheckInCard}>
+                <View style={styles.energyCheckInHeader}>
+                  <Text style={styles.energyCheckInTitle}>
+                    How is your energy right now?
+                  </Text>
+                  {!checkedEnergyToday ? (
+                    <View style={styles.energyRewardChip}>
+                      <AcornIcon size={13} color={colors.textOnTerracotta} />
+                      <Text style={styles.energyRewardChipText} maxFontSizeMultiplier={1.15}>
+                        +2
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+
+                <View
+                  accessibilityRole="radiogroup"
+                  accessibilityLabel="Daily energy check-in"
+                  style={styles.energyRow}
+                >
+                  {DAILY_ENERGY_OPTIONS.map((option) => {
+                    const isSelected = checkedEnergyToday === option.id;
+                    return (
+                      <Pressable
+                        key={option.id}
+                        accessibilityRole="radio"
+                        accessibilityLabel={`${option.label} energy`}
+                        accessibilityState={{ checked: isSelected }}
+                        onPress={() => handleSelectDailyEnergy(option.id)}
+                        style={({ pressed }) => [
+                          styles.energyPill,
+                          isSelected ? styles.energyPillActive : null,
+                          pressed ? styles.pillPressed : null,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.energyPillText,
+                            isSelected ? styles.energyPillTextActive : null,
+                          ]}
+                          maxFontSizeMultiplier={1.2}
+                        >
+                          {option.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            ) : (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Energy today is ${activeEnergyConfig?.label}. Tap to change`}
+                onPress={() => {
+                  triggerSelectionHaptic();
+                  setEnergyExpanded(true);
+                }}
+                style={({ pressed }) => [
+                  styles.energySummaryPill,
+                  pressed ? styles.pillPressed : null,
+                ]}
+              >
+                <Text style={styles.energySummaryText} maxFontSizeMultiplier={1.2}>
+                  Energy today: {activeEnergyConfig?.label} · Change
+                </Text>
+              </Pressable>
+            )}
+
+            {energyRewardNotice ? (
+              <Text accessibilityLiveRegion="polite" style={styles.energyRewardBanner}>
+                {energyRewardNotice}
+              </Text>
+            ) : null}
 
             <View style={styles.inputSection}>
               <View
@@ -594,7 +743,7 @@ export default function FocusTabScreen() {
                       pressed ? styles.primaryButtonPressed : null,
                     ]}
                   >
-                    <Text style={styles.resetActionText} maxFontSizeMultiplier={1.25}>
+                    <Text style={styles.resetActionText} maxFontSizeMultiplier={1.2}>
                       Start a quiet 5m reset
                     </Text>
                   </Pressable>
@@ -625,7 +774,7 @@ export default function FocusTabScreen() {
                           styles.durationText,
                           isSelected ? styles.durationTextSelected : null,
                         ]}
-                        maxFontSizeMultiplier={1.3}
+                        maxFontSizeMultiplier={1.2}
                       >
                         {minutes}m
                       </Text>
@@ -645,8 +794,8 @@ export default function FocusTabScreen() {
                   pressed ? styles.primaryButtonPressed : null,
                 ]}
               >
-                <Text style={typography.button} maxFontSizeMultiplier={1.35}>
-                  Start focusing
+                <Text style={typography.button} maxFontSizeMultiplier={1.2}>
+                  Start {selectedDuration}m focus
                 </Text>
               </Pressable>
 
@@ -660,10 +809,102 @@ export default function FocusTabScreen() {
                 ]}
               >
                 <ListTree size={16} color={colors.sageCta} strokeWidth={1.9} />
-                <Text style={styles.secondaryLinkText} maxFontSizeMultiplier={1.3}>
+                <Text style={styles.secondaryLinkText} maxFontSizeMultiplier={1.2}>
                   Break it into tiny steps
                 </Text>
               </Pressable>
+            </View>
+
+            <View style={styles.routinesSection}>
+              <View style={styles.sectionHeaderRow}>
+                <Text style={styles.rhythmTitle}>Guided Routines</Text>
+                <Text style={typography.caption}>Step by step</Text>
+              </View>
+
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                overScrollMode="never"
+                contentContainerStyle={styles.routinesRail}
+              >
+                {ROUTINE_PLAYLISTS.map((routine) => {
+                  const summary = getRoutineSummary(
+                    routine,
+                    routineCustomizations[routine.id]
+                  );
+                  const isLocked = routine.isPro && !isPro;
+
+                  return (
+                    <Pressable
+                      key={routine.id}
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        isLocked
+                          ? `${routine.title}, Tadstep Pro routine, ${summary.stepCount} steps, ${summary.totalMinutes} minutes`
+                          : `Open ${routine.title}, ${summary.stepCount} steps, ${summary.totalMinutes} minutes`
+                      }
+                      disabled={routineBusy}
+                      onPress={() => {
+                        void handleOpenRoutine(routine);
+                      }}
+                      style={({ pressed }) => [
+                        styles.routineCard,
+                        pressed ? styles.pillPressed : null,
+                      ]}
+                    >
+                      <View style={styles.routineCardTop}>
+                        <Text style={styles.routineMeta} maxFontSizeMultiplier={1.15}>
+                          {summary.stepCount} steps · {summary.totalMinutes}m
+                        </Text>
+                        <View
+                          style={[
+                            styles.routineTierBadge,
+                            isLocked ? styles.routineTierPro : styles.routineTierFree,
+                          ]}
+                        >
+                          {isLocked ? (
+                            <Lock
+                              size={11}
+                              color={colors.textOnTerracotta}
+                              strokeWidth={2.2}
+                            />
+                          ) : null}
+                          <Text
+                            style={[
+                              styles.routineTierText,
+                              isLocked ? styles.routineTierTextPro : null,
+                            ]}
+                            maxFontSizeMultiplier={1.15}
+                          >
+                            {isLocked ? 'Pro' : 'Free'}
+                          </Text>
+                        </View>
+                      </View>
+
+                      <Text style={styles.routineCardTitle} numberOfLines={1}>
+                        {routine.title}
+                      </Text>
+                      <Text style={styles.routineCardSub} numberOfLines={2}>
+                        {routine.subtitle}
+                      </Text>
+
+                      <View style={styles.routineCardFooter}>
+                        <Play size={13} color={colors.sageCta} strokeWidth={2.2} />
+                        <Text style={styles.routineCardCta} maxFontSizeMultiplier={1.15}>
+                          {isLocked ? 'Unlock with Pro' : 'Start routine'}
+                        </Text>
+                        <ChevronRight size={14} color={colors.sageCta} strokeWidth={2} />
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+
+              {routineNotice ? (
+                <View accessibilityLiveRegion="polite" style={styles.warmNoticeInline}>
+                  <Text style={styles.warmNudgeText}>{routineNotice}</Text>
+                </View>
+              ) : null}
             </View>
 
             <View style={styles.rhythmCard}>
@@ -811,7 +1052,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     alignItems: 'center',
-    paddingTop: spacing.xs + 2,
+    paddingTop: spacing.xs,
     paddingBottom: spacing.xl,
   },
   contentColumn: {
@@ -875,45 +1116,14 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: colors.textEspresso,
   },
-  energyRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'center',
-    gap: spacing.sm,
-    width: '100%',
-    maxWidth: 320,
-  },
-  energyPill: {
-    flex: 1,
-    minHeight: 44,
-    borderRadius: radii.pill,
-    backgroundColor: colors.surfaceSand,
-    borderColor: colors.borderLinen,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.sm,
-  },
-  energyPillActive: {
-    backgroundColor: colors.sageCta,
-    borderColor: colors.sageCta,
-  },
-  energyPillText: {
-    ...typography.caption,
-    fontSize: 14,
-    color: colors.textEspresso,
-  },
-  energyPillTextActive: {
-    color: colors.textOnSage,
-  },
   heroBlock: {
     alignItems: 'center',
     gap: spacing.xs + 2,
   },
   promptText: {
     ...typography.screenTitle,
-    fontSize: 20,
-    lineHeight: 26,
+    fontSize: 19,
+    lineHeight: 25,
     textAlign: 'center',
     paddingHorizontal: spacing.xs,
   },
@@ -932,6 +1142,92 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     color: colors.textEspresso,
+    textAlign: 'center',
+  },
+  energyCheckInCard: {
+    backgroundColor: colors.surfacePaper,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    borderRadius: radii.card,
+    borderCurve: 'continuous',
+    padding: spacing.md + 2,
+    gap: spacing.sm + 2,
+  },
+  energyCheckInHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  energyCheckInTitle: {
+    ...typography.cardTitle,
+    fontSize: 15,
+    lineHeight: 20,
+    color: colors.textEspresso,
+  },
+  energyRewardChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.terracotta,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 3,
+  },
+  energyRewardChipText: {
+    ...typography.caption,
+    fontSize: 12,
+    color: colors.textOnTerracotta,
+    fontVariant: ['tabular-nums'],
+  },
+  energyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  energyPill: {
+    flex: 1,
+    minHeight: layout.minTouchTarget,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfaceSand,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.sm,
+  },
+  energyPillActive: {
+    backgroundColor: colors.sageCta,
+    borderColor: colors.sageCta,
+  },
+  energyPillText: {
+    ...typography.button,
+    fontSize: 14,
+    color: colors.textEspresso,
+  },
+  energyPillTextActive: {
+    color: colors.textOnSage,
+  },
+  energySummaryPill: {
+    minHeight: layout.minTouchTarget,
+    alignSelf: 'center',
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfacePaper,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    paddingHorizontal: spacing.base,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  energySummaryText: {
+    ...typography.caption,
+    fontSize: 14,
+    color: colors.textEspresso,
+  },
+  energyRewardBanner: {
+    ...typography.caption,
+    fontSize: 13,
+    color: colors.sageCta,
     textAlign: 'center',
   },
   inputSection: {
@@ -984,6 +1280,14 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     alignItems: 'flex-start',
   },
+  warmNoticeInline: {
+    backgroundColor: colors.surfaceSand,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    borderRadius: radii.card,
+    borderCurve: 'continuous',
+    padding: spacing.md,
+  },
   warmNudgeText: {
     ...typography.caption,
     fontSize: 14,
@@ -998,9 +1302,97 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  resetActionText: {
+    ...typography.caption,
+    fontSize: 14,
+    color: colors.textOnSage,
+  },
   primaryActionsBlock: {
     gap: spacing.xs,
     paddingTop: spacing.xs,
+  },
+  routinesSection: {
+    gap: spacing.sm,
+    paddingTop: spacing.xs,
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  routinesRail: {
+    gap: spacing.md,
+    paddingVertical: 2,
+  },
+  routineCard: {
+    width: 224,
+    backgroundColor: colors.surfacePaper,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    borderRadius: radii.card,
+    borderCurve: 'continuous',
+    padding: spacing.base,
+    gap: spacing.xs + 2,
+  },
+  routineCardTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.xs,
+  },
+  routineMeta: {
+    ...typography.caption,
+    fontSize: 12,
+    color: colors.textCocoa,
+    fontVariant: ['tabular-nums'],
+  },
+  routineTierBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.sm + 1,
+    paddingVertical: 3,
+  },
+  routineTierFree: {
+    backgroundColor: colors.surfaceSand,
+  },
+  routineTierPro: {
+    backgroundColor: colors.terracotta,
+  },
+  routineTierText: {
+    ...typography.caption,
+    fontSize: 11,
+    lineHeight: 14,
+    color: colors.textEspresso,
+  },
+  routineTierTextPro: {
+    color: colors.textOnTerracotta,
+  },
+  routineCardTitle: {
+    ...typography.cardTitle,
+    fontSize: 16,
+    lineHeight: 22,
+    color: colors.textEspresso,
+  },
+  routineCardSub: {
+    ...typography.caption,
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.textCocoa,
+    minHeight: 36,
+  },
+  routineCardFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingTop: spacing.xs,
+  },
+  routineCardCta: {
+    ...typography.caption,
+    fontSize: 13,
+    color: colors.sageCta,
   },
   rhythmCard: {
     backgroundColor: colors.surfacePaper,
@@ -1071,11 +1463,6 @@ const styles = StyleSheet.create({
   rhythmDayLabelToday: {
     color: colors.textEspresso,
   },
-  resetActionText: {
-    ...typography.caption,
-    fontSize: 14,
-    color: colors.textOnSage,
-  },
   quickIdeasRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1124,7 +1511,7 @@ const styles = StyleSheet.create({
   },
   durationRow: {
     flexDirection: 'row',
-    gap: spacing.md,
+    gap: spacing.sm,
   },
   durationPill: {
     flex: 1,
@@ -1135,7 +1522,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.sm,
   },
   durationPillSelected: {
     backgroundColor: colors.sageCta,
@@ -1143,24 +1530,12 @@ const styles = StyleSheet.create({
   },
   durationText: {
     ...typography.button,
+    fontSize: 15,
     color: colors.textEspresso,
     fontVariant: ['tabular-nums'],
   },
   durationTextSelected: {
     color: colors.textOnSage,
-  },
-  footer: {
-    paddingTop: spacing.sm + 2,
-    paddingBottom: spacing.sm + 2,
-    backgroundColor: colors.canvas,
-    borderTopColor: colors.borderLinen,
-    borderTopWidth: 1,
-    alignItems: 'center',
-  },
-  footerInner: {
-    width: '100%',
-    maxWidth: layout.maxContentWidth,
-    gap: spacing.xs,
   },
   primaryButton: {
     minHeight: 50,

@@ -18,6 +18,18 @@ export type FrictionChoice = 'cant-start' | 'overwhelmed' | 'alone' | 'guilt';
 
 export type EnergyLevel = 'low' | 'medium' | 'high';
 
+export type DailyEnergyLevel = 'foggy' | 'steady' | 'wired';
+
+export interface DailyEnergyEntry {
+  date: string;
+  level: DailyEnergyLevel;
+}
+
+export interface RoutineCustomization {
+  disabledStepIds?: string[];
+  stepDurationOverrides?: Record<string, number>;
+}
+
 export type SoundscapeId = 'none' | 'brown_noise' | 'soft_rain' | 'cozy_cafe';
 
 export type OnboardingEntry = 'welcome' | 'quiz';
@@ -84,6 +96,10 @@ export interface CompanionPersistedState {
   focusArchetype: FocusArchetype | null;
   focusProfile: FocusProfile | null;
   firstWinTitle: string | null;
+  dailyEnergy: DailyEnergyEntry | null;
+  lastEnergyRewardDate: string | null;
+  routineCustomizations: Record<string, RoutineCustomization>;
+  completedRoutineCount: number;
   hapticsEnabled: boolean;
   reduceMotionOverride: boolean;
   dailyReminderEnabled: boolean;
@@ -123,6 +139,15 @@ export interface CompanionStore extends CompanionPersistedState {
   setFocusProfile: (profile: FocusProfile) => void;
   setFocusProfileCommittedAt: (committedAtIso: string) => void;
   setFirstWinTitle: (title: string | null) => void;
+  setDailyEnergy: (level: DailyEnergyLevel) => { awardedAcorns: number };
+  updateRoutineStepCustomization: (
+    routineId: string,
+    customization: RoutineCustomization
+  ) => void;
+  recordRoutineCompletion: (params?: {
+    focusedMinutes?: number;
+    bonusAcorns?: number;
+  }) => void;
   recordFocusProgress: (focusedMinutes: number, bonusAcorns?: number) => number;
   addAcorns: (amount: number) => void;
   unlockRoomItem: (itemId: string, cost: number) => boolean;
@@ -186,6 +211,10 @@ const initialPersistedState: CompanionPersistedState = {
   focusArchetype: null,
   focusProfile: null,
   firstWinTitle: null,
+  dailyEnergy: null,
+  lastEnergyRewardDate: null,
+  routineCustomizations: {},
+  completedRoutineCount: 0,
   hapticsEnabled: true,
   reduceMotionOverride: false,
   dailyReminderEnabled: false,
@@ -345,6 +374,47 @@ export const useCompanionStore = create<CompanionStore>()(
       setFirstWinTitle: (firstWinTitle) =>
         set({ firstWinTitle: firstWinTitle ? firstWinTitle.trim() || null : null }),
 
+      // Awards +2 Acorns at most once per local calendar day so toggling pills never farms duplicates.
+      setDailyEnergy: (level) => {
+        const todayKey = getLocalDateKey();
+        const alreadyRewardedToday = get().lastEnergyRewardDate === todayKey;
+        const awardedAcorns = alreadyRewardedToday ? 0 : 2;
+        const mappedEnergy: EnergyLevel =
+          level === 'foggy' ? 'low' : level === 'wired' ? 'high' : 'medium';
+
+        set((state) => ({
+          dailyEnergy: { date: todayKey, level },
+          energyLevel: mappedEnergy,
+          lastEnergyRewardDate: alreadyRewardedToday
+            ? state.lastEnergyRewardDate
+            : todayKey,
+          acorns: state.acorns + awardedAcorns,
+        }));
+
+        return { awardedAcorns };
+      },
+
+      updateRoutineStepCustomization: (routineId, customization) =>
+        set((state) => ({
+          routineCustomizations: {
+            ...state.routineCustomizations,
+            [routineId]: {
+              ...state.routineCustomizations[routineId],
+              ...customization,
+            },
+          },
+        })),
+
+      recordRoutineCompletion: (params) => {
+        const safeMinutes = Math.max(0, Math.floor(params?.focusedMinutes ?? 0));
+        const safeBonus = Math.max(0, Math.round(params?.bonusAcorns ?? 0));
+        set((state) => ({
+          completedRoutineCount: state.completedRoutineCount + 1,
+          totalFocusedMinutes: state.totalFocusedMinutes + safeMinutes,
+          acorns: state.acorns + safeBonus,
+        }));
+      },
+
       // Tiered focus rewards: 1 acorn for 1-9 min, 2 for 10-20 min, 3 for 21+ min.
       recordFocusProgress: (focusedMinutes, bonusAcorns = 0) => {
         const safeMinutes = Math.max(0, Math.floor(focusedMinutes));
@@ -418,7 +488,7 @@ export const useCompanionStore = create<CompanionStore>()(
     }),
     {
       name: 'tadstep-companion-store',
-      version: 8,
+      version: 9,
       storage: createJSONStorage(() => companionStorage),
       migrate: (persistedState): CompanionPersistedState => {
         const previous = (persistedState ?? {}) as Partial<CompanionPersistedState> & {
@@ -472,6 +542,28 @@ export const useCompanionStore = create<CompanionStore>()(
             previous.firstWinTitle.trim().length > 0
               ? previous.firstWinTitle.trim()
               : null,
+          dailyEnergy:
+            previous.dailyEnergy &&
+            typeof previous.dailyEnergy.date === 'string' &&
+            (previous.dailyEnergy.level === 'foggy' ||
+              previous.dailyEnergy.level === 'steady' ||
+              previous.dailyEnergy.level === 'wired')
+              ? previous.dailyEnergy
+              : null,
+          lastEnergyRewardDate:
+            typeof previous.lastEnergyRewardDate === 'string'
+              ? previous.lastEnergyRewardDate
+              : null,
+          routineCustomizations:
+            previous.routineCustomizations &&
+            typeof previous.routineCustomizations === 'object'
+              ? previous.routineCustomizations
+              : {},
+          completedRoutineCount:
+            typeof previous.completedRoutineCount === 'number' &&
+            Number.isFinite(previous.completedRoutineCount)
+              ? Math.max(0, Math.floor(previous.completedRoutineCount))
+              : 0,
           hapticsEnabled: previous.hapticsEnabled ?? true,
           reduceMotionOverride: previous.reduceMotionOverride ?? false,
           dailyReminderEnabled: previous.dailyReminderEnabled ?? false,
@@ -505,6 +597,10 @@ export const useCompanionStore = create<CompanionStore>()(
         focusArchetype: state.focusArchetype,
         focusProfile: state.focusProfile,
         firstWinTitle: state.firstWinTitle,
+        dailyEnergy: state.dailyEnergy,
+        lastEnergyRewardDate: state.lastEnergyRewardDate,
+        routineCustomizations: state.routineCustomizations,
+        completedRoutineCount: state.completedRoutineCount,
         hapticsEnabled: state.hapticsEnabled,
         reduceMotionOverride: state.reduceMotionOverride,
         dailyReminderEnabled: state.dailyReminderEnabled,
