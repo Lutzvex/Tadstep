@@ -12,10 +12,14 @@ import { router, Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { AppState } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { initDatabase } from '@/db/schema';
-import { subscribeWidgetInteractionDeepLinks } from '@/services/widgetSync';
+import {
+  subscribeWidgetInteractionDeepLinks,
+  syncDeskBuddyWidget,
+} from '@/services/widgetSync';
 import { useCompanionStore } from '@/store/useCompanionStore';
 import { colors } from '@/theme/tokens';
 
@@ -44,6 +48,20 @@ export default function RootLayout() {
   useEffect(() => {
     if (!isReady) return;
     SplashScreen.hideAsync().catch(() => {});
+  }, [isReady]);
+
+  // Keep newly pinned widgets synced with the active mascot and mood on launch and foreground return.
+  useEffect(() => {
+    if (!isReady) return;
+    void syncDeskBuddyWidget();
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        void syncDeskBuddyWidget();
+      }
+    });
+    return () => {
+      appStateSub.remove();
+    };
   }, [isReady]);
 
   useEffect(() => {

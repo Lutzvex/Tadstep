@@ -51,7 +51,11 @@ import {
   toggleTaskStatus,
   type TaskRecord,
 } from '@/db/tasks';
-import { presentProPaywall, useProStatus } from '@/services/purchases';
+import {
+  PRO_PAYWALL_UNAVAILABLE_MESSAGE,
+  presentProPaywall,
+  useProStatus,
+} from '@/services/purchases';
 import { type EnergyLevel, useCompanionStore } from '@/store/useCompanionStore';
 import { colors, layout, radii, shadows, spacing, typography } from '@/theme/tokens';
 import {
@@ -410,7 +414,7 @@ export default function TasksTabScreen() {
         setTemplateNotice(
           outcome === 'cancelled'
             ? 'No rush. The first template in every category is always free.'
-            : 'Extra template packs unlock with Tadstep Pro. Free starter templates are ready right now.'
+            : PRO_PAYWALL_UNAVAILABLE_MESSAGE
         );
         return;
       }

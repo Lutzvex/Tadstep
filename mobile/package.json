@@ -49,6 +49,9 @@
     "@types/react": "~19.3.0",
     "typescript": "~6.0.3"
   },
+  "overrides": {
+    "metro-config": "0.88.2"
+  },
   "scripts": {
     "start": "expo start",
     "android": "expo start --android",

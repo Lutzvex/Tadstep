@@ -15,6 +15,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { MascotStage } from '@/components/MascotStage';
 import { TadstepLogo } from '@/components/TadstepLogo';
 import {
+  PRO_PAYWALL_UNAVAILABLE_MESSAGE,
   presentProPaywall,
   restoreProPurchases,
   useIsPro,
@@ -114,9 +115,7 @@ export default function OnboardingPaywallScreen() {
       return;
     }
 
-    setStatusMessage(
-      'Store checkout is unavailable right now. You can continue with the free plan or try again shortly.'
-    );
+    setStatusMessage(PRO_PAYWALL_UNAVAILABLE_MESSAGE);
   };
 
   const handleRestore = async () => {

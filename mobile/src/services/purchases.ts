@@ -6,6 +6,9 @@ import RevenueCatUI, { PAYWALL_RESULT } from 'react-native-purchases-ui';
 
 export const PRO_ENTITLEMENT_ID = 'pro';
 
+export const PRO_PAYWALL_UNAVAILABLE_MESSAGE =
+  'Tadstep Pro plans are still being finalized on the store. Please check back shortly.';
+
 export type PaywallOutcome =
   | 'purchased'
   | 'restored'
@@ -29,7 +32,10 @@ export interface RestoreResult {
 let hasConfiguredPurchases = false;
 
 export function isExpoGoEnvironment(): boolean {
-  return Constants.appOwnership === 'expo';
+  return (
+    Constants.executionEnvironment === 'storeClient' ||
+    Constants.appOwnership === 'expo'
+  );
 }
 
 export function getRevenueCatApiKey(): string | null {
@@ -56,7 +62,7 @@ export async function ensurePurchasesConfigured(): Promise<boolean> {
     return true;
   }
 
-  if (Platform.OS === 'web' || Constants.appOwnership === 'expo') {
+  if (Platform.OS === 'web' || isExpoGoEnvironment()) {
     return false;
   }
 
@@ -92,6 +98,19 @@ export async function getProEntitlementStatus(): Promise<boolean> {
 export async function presentProPaywall(): Promise<PaywallOutcome> {
   const ready = await ensurePurchasesConfigured();
   if (!ready) {
+    return 'unavailable';
+  }
+
+  // Pre-check store offerings so RevenueCatUI never shows raw native configuration errors (e.g. Error 23).
+  try {
+    const offerings = await Purchases.getOfferings();
+    const hasPackages = Boolean(
+      offerings?.current && offerings.current.availablePackages.length > 0
+    );
+    if (!hasPackages) {
+      return 'unavailable';
+    }
+  } catch {
     return 'unavailable';
   }
 

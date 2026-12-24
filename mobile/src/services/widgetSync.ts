@@ -106,11 +106,45 @@ function parseUtcDayMs(dateKey: string): number | null {
   return Date.UTC(year, month - 1, day);
 }
 
+// Normalize file:/ (Java File.toURI on Android), file://, or bare absolute paths to file:///.
 function normalizeFileUri(rawPath: string): string {
-  if (rawPath.startsWith('file://')) {
-    return rawPath;
+  const trimmed = rawPath.trim();
+  if (/^file:\/*/i.test(trimmed)) {
+    return trimmed.replace(/^file:\/*/i, 'file:///');
   }
-  return `file://${rawPath}`;
+  if (trimmed.startsWith('/')) {
+    return `file://${trimmed}`;
+  }
+  return trimmed;
+}
+
+function isAndroidDrawableResourceName(rawUri: string): boolean {
+  return rawUri.length > 0 && !rawUri.includes(':') && !rawUri.startsWith('/');
+}
+
+function isDirectAndroidWidgetUri(rawUri: string): boolean {
+  return rawUri.startsWith('android.resource://') || rawUri.startsWith('content://');
+}
+
+function prepareWidgetsBaseDir(
+  widgetsDirectory: string | null | undefined
+): string | null {
+  if (typeof widgetsDirectory !== 'string' || widgetsDirectory.trim().length === 0) {
+    return null;
+  }
+
+  const normalizedDir = normalizeFileUri(widgetsDirectory);
+  const baseDir = normalizedDir.endsWith('/') ? normalizedDir : `${normalizedDir}/`;
+
+  try {
+    const targetDir = new Directory(baseDir);
+    if (!targetDir.exists) {
+      targetDir.create({ intermediates: true, idempotent: true });
+    }
+    return baseDir;
+  } catch {
+    return null;
+  }
 }
 
 export function resolveDeskBuddyWidgetCopy(
@@ -172,7 +206,7 @@ export async function resolveCurrentWidgetMood(): Promise<WidgetMascotMood> {
   return 'ready';
 }
 
-async function copyMascotMoodImagesToWidgetsDir(
+async function resolveMascotMoodImagePaths(
   mascotId: MascotId,
   widgetsDirectory: string | null | undefined
 ): Promise<Record<WidgetMascotMood, string>> {
@@ -182,38 +216,52 @@ async function copyMascotMoodImagesToWidgetsDir(
     missed: '',
   };
 
-  if (typeof widgetsDirectory !== 'string' || widgetsDirectory.trim().length === 0) {
-    return imagePaths;
-  }
-
-  const normalizedDir = normalizeFileUri(widgetsDirectory.trim());
-  const baseDir = normalizedDir.endsWith('/') ? normalizedDir : `${normalizedDir}/`;
-
-  try {
-    const targetDir = new Directory(baseDir);
-    if (!targetDir.exists) {
-      targetDir.create({ intermediates: true, idempotent: true });
-    }
-  } catch {
-    return imagePaths;
-  }
+  let preparedBaseDir: string | null | undefined;
 
   for (const mood of WIDGET_MOODS) {
     try {
       const asset = Asset.fromModule(WIDGET_ASSET_MODULES[mascotId][mood]);
-      await asset.downloadAsync();
-      if (!asset.localUri) {
+      const initialUri = (asset.localUri || asset.uri || '').trim();
+
+      // Android release APKs compile PNGs into res/drawable names; WidgetImageLoader loads them directly.
+      if (Platform.OS === 'android' && isAndroidDrawableResourceName(initialUri)) {
+        imagePaths[mood] = initialUri;
         continue;
       }
 
-      const destination = new File(`${baseDir}mascot-${mascotId}-${mood}.png`);
+      await asset.downloadAsync();
+      const resolvedLocalUri = (asset.localUri || '').trim();
+      if (!resolvedLocalUri) {
+        continue;
+      }
+
+      if (
+        Platform.OS === 'android' &&
+        (isAndroidDrawableResourceName(resolvedLocalUri) ||
+          isDirectAndroidWidgetUri(resolvedLocalUri))
+      ) {
+        imagePaths[mood] = resolvedLocalUri;
+        continue;
+      }
+
+      if (preparedBaseDir === undefined) {
+        preparedBaseDir = prepareWidgetsBaseDir(widgetsDirectory);
+      }
+
+      const sourceFileUri = normalizeFileUri(resolvedLocalUri);
+      if (!preparedBaseDir) {
+        imagePaths[mood] = Platform.OS === 'android' ? sourceFileUri : '';
+        continue;
+      }
+
+      const destination = new File(`${preparedBaseDir}mascot-${mascotId}-${mood}.png`);
       if (destination.exists) {
         destination.delete();
       }
 
-      const source = new File(normalizeFileUri(asset.localUri));
-      await source.copy(destination);
-      imagePaths[mood] = destination.uri;
+      const source = new File(sourceFileUri);
+      await source.copy(destination, { overwrite: true });
+      imagePaths[mood] = normalizeFileUri(destination.uri);
     } catch {
       imagePaths[mood] = '';
     }
@@ -269,7 +317,7 @@ export async function syncDeskBuddyWidget(): Promise<void> {
 
     const { mascotId, mascotName } = useCompanionStore.getState();
     const currentMood = await resolveCurrentWidgetMood();
-    const imagePaths = await copyMascotMoodImagesToWidgetsDir(
+    const imagePaths = await resolveMascotMoodImagePaths(
       mascotId,
       expoWidgets.widgetsDirectory
     );

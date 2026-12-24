@@ -50,6 +50,7 @@ import {
   syncScheduledReminders,
 } from '@/services/notifications';
 import {
+  PRO_PAYWALL_UNAVAILABLE_MESSAGE,
   presentProPaywall,
   restoreProPurchases,
   useProStatus,
@@ -168,6 +169,7 @@ export default function SettingsScreen() {
   const [nicknameDraft, setNicknameDraft] = useState(mascotName);
   const [accountNotice, setAccountNotice] = useState<string | null>(null);
   const [subscriptionNotice, setSubscriptionNotice] = useState<string | null>(null);
+  const [sensoryNotice, setSensoryNotice] = useState<string | null>(null);
   const [reminderNotice, setReminderNotice] = useState<string | null>(null);
   const [reminderDenied, setReminderDenied] = useState(false);
   const [notificationPermission, setNotificationPermission] =
@@ -485,7 +487,7 @@ export default function SettingsScreen() {
     setSubscriptionNotice(
       isPro
         ? 'Manage or cancel your subscription anytime in your App Store or Google Play settings.'
-        : 'Store checkout is unavailable right now. Please try again shortly.'
+        : PRO_PAYWALL_UNAVAILABLE_MESSAGE
     );
   };
 
@@ -510,6 +512,7 @@ export default function SettingsScreen() {
   const handleSelectDefaultSoundscape = async (nextSound: SoundscapeId) => {
     if (billingBusy) return;
     triggerSelectionHaptic();
+    setSensoryNotice(null);
 
     if (isProSoundscape(nextSound) && !isPro) {
       setBillingBusy(true);
@@ -523,8 +526,10 @@ export default function SettingsScreen() {
         return;
       }
 
-      setSubscriptionNotice(
-        'Soft Rain and Cozy Cafe unlock with Tadstep Pro. Brown Noise stays free.'
+      setSensoryNotice(
+        outcome === 'cancelled'
+          ? 'No rush. Brown Noise is always free.'
+          : PRO_PAYWALL_UNAVAILABLE_MESSAGE
       );
       return;
     }
@@ -811,7 +816,7 @@ export default function SettingsScreen() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={
-                isPro ? 'Manage subscription' : 'Upgrade to Tadstep Pro, 29.99 per year'
+                isPro ? 'Manage subscription' : 'Upgrade to Pro, 29.99 per year'
               }
               disabled={billingBusy}
               onPress={handleOpenPaywall}
@@ -823,8 +828,8 @@ export default function SettingsScreen() {
               {billingBusy ? (
                 <ActivityIndicator size="small" color={colors.textOnSage} />
               ) : (
-                <Text style={typography.button} maxFontSizeMultiplier={1.25}>
-                  {isPro ? 'Manage subscription' : 'Upgrade to Tadstep Pro ($29.99/yr)'}
+                <Text style={styles.upgradeButtonText} maxFontSizeMultiplier={1.2}>
+                  {isPro ? 'Manage subscription' : 'Upgrade to Pro · $29.99/yr'}
                 </Text>
               )}
             </Pressable>
@@ -1087,6 +1092,11 @@ export default function SettingsScreen() {
                   );
                 })}
               </View>
+              {sensoryNotice ? (
+                <View accessibilityLiveRegion="polite" style={styles.warmNotice}>
+                  <Text style={styles.warmNoticeText}>{sensoryNotice}</Text>
+                </View>
+              ) : null}
             </View>
 
             <View style={styles.divider} />
@@ -1949,12 +1959,18 @@ const styles = StyleSheet.create({
     color: colors.textOnSage,
   },
   primaryButton: {
-    minHeight: 50,
+    minHeight: 48,
     borderRadius: radii.pill,
     backgroundColor: colors.sageCta,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.base,
+  },
+  upgradeButtonText: {
+    ...typography.button,
+    fontSize: 15,
+    lineHeight: 20,
+    color: colors.textOnSage,
   },
   primaryPressed: {
     backgroundColor: colors.sageCtaPressed,

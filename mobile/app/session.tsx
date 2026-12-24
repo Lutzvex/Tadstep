@@ -43,7 +43,11 @@ import {
   startFocusLiveActivity,
   updateFocusLiveActivity,
 } from '@/services/liveActivity';
-import { presentProPaywall, useIsPro } from '@/services/purchases';
+import {
+  PRO_PAYWALL_UNAVAILABLE_MESSAGE,
+  presentProPaywall,
+  useIsPro,
+} from '@/services/purchases';
 import {
   isProSoundscape,
   pauseSoundscape,
@@ -61,7 +65,7 @@ import {
 } from '@/utils/haptics';
 import { useEffectiveReducedMotion } from '@/utils/motion';
 
-const RING_SIZE = 228;
+const RING_SIZE = 208;
 const RING_STROKE = 7;
 const RING_RADIUS = (RING_SIZE - RING_STROKE) / 2;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
@@ -424,9 +428,7 @@ export default function ActiveSessionScreen() {
         return;
       }
 
-      setHelperNotice(
-        'Soft Rain and Cozy Cafe unlock with Tadstep Pro. Brown Noise is always free.'
-      );
+      setHelperNotice(PRO_PAYWALL_UNAVAILABLE_MESSAGE);
       return;
     }
 
@@ -508,7 +510,10 @@ export default function ActiveSessionScreen() {
       </View>
 
       <ScrollView
+        style={styles.scrollView}
         contentInsetAdjustmentBehavior="automatic"
+        showsVerticalScrollIndicator={false}
+        overScrollMode="never"
         contentContainerStyle={[
           styles.scrollContent,
           { paddingHorizontal: horizontalPadding },
@@ -874,17 +879,21 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     fontVariant: ['tabular-nums'],
   },
+  scrollView: {
+    flex: 1,
+  },
   scrollContent: {
     flexGrow: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: spacing.base,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.base,
   },
   contentColumn: {
     width: '100%',
     maxWidth: layout.maxContentWidth,
     alignItems: 'center',
-    gap: spacing.lg,
+    gap: spacing.md,
   },
   parkedToast: {
     flexDirection: 'row',
@@ -918,7 +927,7 @@ const styles = StyleSheet.create({
   },
   clockBlock: {
     alignItems: 'center',
-    gap: spacing.xs + 2,
+    gap: spacing.xs,
     paddingHorizontal: spacing.sm,
   },
   centeredText: {
@@ -926,6 +935,8 @@ const styles = StyleSheet.create({
   },
   statusText: {
     ...typography.body,
+    fontSize: 14,
+    lineHeight: 20,
     color: colors.textCocoa,
     textAlign: 'center',
   },
@@ -936,8 +947,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: radii.card,
     borderCurve: 'continuous',
-    padding: spacing.base,
-    gap: spacing.xs + 2,
+    paddingHorizontal: spacing.base,
+    paddingVertical: spacing.md,
+    gap: spacing.xs,
   },
   soundSection: {
     width: '100%',
@@ -1004,7 +1016,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   footer: {
-    paddingTop: spacing.md,
+    paddingTop: spacing.sm + 2,
     backgroundColor: colors.canvas,
     borderTopColor: colors.borderLinen,
     borderTopWidth: 1,
@@ -1013,7 +1025,7 @@ const styles = StyleSheet.create({
   footerInner: {
     width: '100%',
     maxWidth: layout.maxContentWidth,
-    gap: spacing.sm + 2,
+    gap: spacing.sm,
   },
   utilityRow: {
     flexDirection: 'row',
