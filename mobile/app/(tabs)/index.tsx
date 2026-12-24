@@ -1,10 +1,13 @@
 import { router, useFocusEffect } from 'expo-router';
 import {
+  Check,
   ChevronRight,
+  Heart,
   ListTree,
   Lock,
   Play,
   Shuffle,
+  Sparkles,
   X,
 } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -23,6 +26,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AcornIcon } from '@/components/AcornIcon';
+import { HomeCoachMarks } from '@/components/HomeCoachMarks';
 import { MascotStage, type MascotMood } from '@/components/MascotStage';
 import { TadstepLogo } from '@/components/TadstepLogo';
 import {
@@ -31,7 +35,6 @@ import {
   type RoutinePlaylist,
 } from '@/constants/routines';
 import {
-  getTodayFocusSessionCount,
   getWeeklyFocusSummary,
   initDatabase,
   type WeeklyFocusSummary,
@@ -50,6 +53,7 @@ import {
   useCompanionStore,
 } from '@/store/useCompanionStore';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
+import { getBondProgress } from '@/utils/companionBond';
 import {
   triggerLightHaptic,
   triggerSelectionHaptic,
@@ -119,17 +123,20 @@ export default function FocusTabScreen() {
   const mascotId = useCompanionStore((state) => state.mascotId);
   const mascotName = useCompanionStore((state) => state.mascotName);
   const acorns = useCompanionStore((state) => state.acorns);
+  const bondXp = useCompanionStore((state) => state.bondXp);
   const totalFocusedMinutes = useCompanionStore((state) => state.totalFocusedMinutes);
   const energyLevel = useCompanionStore((state) => state.energyLevel);
   const dailyEnergy = useCompanionStore((state) => state.dailyEnergy);
+  const dailyGoalsProgress = useCompanionStore((state) => state.dailyGoalsProgress);
+  const hasSeenHomeGuide = useCompanionStore((state) => state.hasSeenHomeGuide);
   const routineCustomizations = useCompanionStore((state) => state.routineCustomizations);
-  const dailyGoal = useCompanionStore((state) => state.dailyGoal);
   const defaultFocusMinutes = useCompanionStore((state) => state.defaultFocusMinutes);
   const welcomeBackDaysAway = useCompanionStore((state) => state.welcomeBackDaysAway);
   const welcomeBackDismissedDate = useCompanionStore(
     (state) => state.welcomeBackDismissedDate
   );
   const setDailyEnergy = useCompanionStore((state) => state.setDailyEnergy);
+  const setHasSeenHomeGuide = useCompanionStore((state) => state.setHasSeenHomeGuide);
   const recordDailyVisit = useCompanionStore((state) => state.recordDailyVisit);
   const dismissWelcomeBack = useCompanionStore((state) => state.dismissWelcomeBack);
 
@@ -152,7 +159,6 @@ export default function FocusTabScreen() {
   const [unlockedProLocally, setUnlockedProLocally] = useState(false);
   const [transientMood, setTransientMood] = useState<'petted' | null>(null);
   const [petBubbleText, setPetBubbleText] = useState<string | null>(null);
-  const [todaySessionCount, setTodaySessionCount] = useState(0);
   const [weeklySummary, setWeeklySummary] = useState<WeeklyFocusSummary | null>(null);
   const [pendingTasks, setPendingTasks] = useState<TaskRecord[]>([]);
   const [pickerNotice, setPickerNotice] = useState<string | null>(null);
@@ -177,12 +183,10 @@ export default function FocusTabScreen() {
   const refreshHomeStats = useCallback(async () => {
     try {
       await initDatabase();
-      const [count, summary, taskResult] = await Promise.all([
-        getTodayFocusSessionCount(),
+      const [summary, taskResult] = await Promise.all([
         getWeeklyFocusSummary(),
         listTasks({ runRollover: true }),
       ]);
-      setTodaySessionCount(count);
       setWeeklySummary(summary);
       setPendingTasks(taskResult.tasks.filter((item) => item.status === 'pending'));
       void syncDeskBuddyWidget();
@@ -229,7 +233,7 @@ export default function FocusTabScreen() {
 
   const handleSelectDailyEnergy = (level: DailyEnergyLevel) => {
     triggerLightHaptic();
-    const { awardedAcorns } = setDailyEnergy(level);
+    const { awardedAcorns, awardedBondXp, harmonyBonusAwarded } = setDailyEnergy(level);
     const chosen = DAILY_ENERGY_OPTIONS.find((item) => item.id === level);
 
     if (chosen) {
@@ -241,13 +245,32 @@ export default function FocusTabScreen() {
     setPickerNotice(null);
     setEmptyNudge(null);
 
+    if (harmonyBonusAwarded) {
+      setEnergyRewardNotice(
+        '3/3 Tiny Goals complete! Daily Harmony Bonus: +10 Acorns · +15 Bond XP.'
+      );
+      if (rewardTimerRef.current) clearTimeout(rewardTimerRef.current);
+      rewardTimerRef.current = setTimeout(() => {
+        setEnergyRewardNotice(null);
+      }, 4200);
+      return;
+    }
+
     if (awardedAcorns > 0) {
-      setEnergyRewardNotice(`+${awardedAcorns} Acorns earned for checking in today.`);
+      setEnergyRewardNotice(
+        `+${awardedAcorns} Acorns · +${awardedBondXp} Bond XP for checking in today.`
+      );
       if (rewardTimerRef.current) clearTimeout(rewardTimerRef.current);
       rewardTimerRef.current = setTimeout(() => {
         setEnergyRewardNotice(null);
       }, 3600);
     }
+  };
+
+  const handleOpenWarmUp = () => {
+    Keyboard.dismiss();
+    triggerSelectionHaptic();
+    router.push('/warm-up');
   };
 
   const handleOpenRoutine = async (routine: RoutinePlaylist) => {
@@ -448,6 +471,23 @@ export default function FocusTabScreen() {
   const showWelcomeBack =
     welcomeBackDaysAway >= 3 && welcomeBackDismissedDate !== todayKey;
   const showEnergyCard = !checkedEnergyToday || energyExpanded;
+  const bond = getBondProgress(bondXp);
+  const todayGoals =
+    dailyGoalsProgress?.date === todayKey
+      ? dailyGoalsProgress
+      : {
+          date: todayKey,
+          checkedIn: Boolean(checkedEnergyToday),
+          warmedUpOrRoutine: false,
+          focused: false,
+          bonusClaimed: false,
+        };
+  const completedTinyGoals =
+    Number(todayGoals.checkedIn) +
+    Number(todayGoals.warmedUpOrRoutine) +
+    Number(todayGoals.focused);
+  const showCoachMarks =
+    hasCompletedOnboarding && !hasSeenHomeGuide && !showWelcomeBack;
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
@@ -464,15 +504,35 @@ export default function FocusTabScreen() {
               ) : null}
             </View>
 
-            <View
-              accessible
-              accessibilityLabel={`${todaySessionCount} of ${dailyGoal} daily goal completed today`}
-              style={styles.progressPill}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Companion bond level ${bond.level} with ${mascotName}. Open Cozy Room`}
+              hitSlop={layout.hitSlop}
+              onPress={handleOpenRoom}
+              style={({ pressed }) => [
+                styles.bondHeaderPill,
+                pressed ? styles.pillPressed : null,
+              ]}
             >
-              <Text style={styles.progressPillText} maxFontSizeMultiplier={1.2}>
-                {todaySessionCount}/{dailyGoal} daily goal
-              </Text>
-            </View>
+              <View style={styles.bondHeaderTopRow}>
+                <Heart size={13} color={colors.sageCta} strokeWidth={2.2} />
+                <Text
+                  numberOfLines={1}
+                  style={styles.bondHeaderText}
+                  maxFontSizeMultiplier={1.2}
+                >
+                  Lv {bond.level} · {mascotName}
+                </Text>
+              </View>
+              <View style={styles.bondMiniTrack}>
+                <View
+                  style={[
+                    styles.bondMiniFill,
+                    { width: `${Math.max(8, Math.round(bond.progressRatio * 100))}%` },
+                  ]}
+                />
+              </View>
+            </Pressable>
 
             <Pressable
               accessibilityRole="button"
@@ -644,6 +704,103 @@ export default function FocusTabScreen() {
                 {energyRewardNotice}
               </Text>
             ) : null}
+
+            {completedTinyGoals === 3 ? (
+              <View style={styles.tinyGoalsDoneRow}>
+                <View style={styles.tinyGoalsDonePill}>
+                  <Check size={14} color={colors.textOnSage} strokeWidth={2.4} />
+                  <Text
+                    style={styles.tinyGoalsDoneText}
+                    numberOfLines={1}
+                    maxFontSizeMultiplier={1.15}
+                  >
+                    3/3 · Daily Harmony Bonus claimed!
+                  </Text>
+                </View>
+
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Open 1-Min Warm-Up"
+                  onPress={handleOpenWarmUp}
+                  style={({ pressed }) => [
+                    styles.warmUpCompactPill,
+                    pressed ? styles.pillPressed : null,
+                  ]}
+                >
+                  <Sparkles size={14} color={colors.sageCta} strokeWidth={2} />
+                  <Text style={styles.warmUpCompactText} maxFontSizeMultiplier={1.15}>
+                    1-Min Warm-Up
+                  </Text>
+                </Pressable>
+              </View>
+            ) : (
+              <View style={styles.tinyGoalsCard}>
+                <View style={styles.tinyGoalsHeader}>
+                  <Text style={styles.rhythmTitle}>Today&apos;s 3 Tiny Goals</Text>
+                  <View style={styles.tinyGoalsHeaderRight}>
+                    <Text style={styles.tinyGoalsCount} maxFontSizeMultiplier={1.2}>
+                      {completedTinyGoals}/3
+                    </Text>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Start 1-Min Warm-Up"
+                      onPress={handleOpenWarmUp}
+                      style={({ pressed }) => [
+                        styles.warmUpCompactPill,
+                        pressed ? styles.pillPressed : null,
+                      ]}
+                    >
+                      <Sparkles size={13} color={colors.sageCta} strokeWidth={2} />
+                      <Text style={styles.warmUpCompactText} maxFontSizeMultiplier={1.15}>
+                        1-Min Warm-Up
+                      </Text>
+                    </Pressable>
+                  </View>
+                </View>
+
+                {(
+                  [
+                    {
+                      id: 'checkedIn',
+                      label: 'Check in your energy',
+                      done: todayGoals.checkedIn,
+                    },
+                    {
+                      id: 'warmedUpOrRoutine',
+                      label: 'Try a 1-min warm-up or routine',
+                      done: todayGoals.warmedUpOrRoutine,
+                    },
+                    {
+                      id: 'focused',
+                      label: 'Finish 1 focus session',
+                      done: todayGoals.focused,
+                    },
+                  ] as const
+                ).map((goal) => (
+                  <View key={goal.id} style={styles.tinyGoalRow}>
+                    <View
+                      style={[
+                        styles.tinyGoalDot,
+                        goal.done ? styles.tinyGoalDotDone : null,
+                      ]}
+                    >
+                      {goal.done ? (
+                        <Check size={12} color={colors.textOnSage} strokeWidth={2.5} />
+                      ) : null}
+                    </View>
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        styles.tinyGoalLabel,
+                        goal.done ? styles.tinyGoalLabelDone : null,
+                      ]}
+                    >
+                      {goal.label}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            )}
 
             <View style={styles.inputSection}>
               <View
@@ -975,6 +1132,11 @@ export default function FocusTabScreen() {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <HomeCoachMarks
+        visible={showCoachMarks}
+        onDismiss={() => setHasSeenHomeGuide(true)}
+      />
     </SafeAreaView>
   );
 }
@@ -1011,20 +1173,42 @@ const styles = StyleSheet.create({
     fontSize: 20,
     lineHeight: 24,
   },
-  progressPill: {
-    minHeight: 36,
+  bondHeaderPill: {
+    minHeight: 44,
     paddingHorizontal: spacing.md,
+    paddingVertical: 6,
     borderRadius: radii.pill,
-    backgroundColor: colors.surfaceSand,
+    backgroundColor: colors.surfacePaper,
     borderColor: colors.borderLinen,
     borderWidth: 1,
+    alignItems: 'center',
     justifyContent: 'center',
+    gap: 4,
+    minWidth: 132,
   },
-  progressPillText: {
+  bondHeaderTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  bondHeaderText: {
     ...typography.caption,
     fontSize: 13,
+    lineHeight: 16,
     color: colors.textEspresso,
     fontVariant: ['tabular-nums'],
+  },
+  bondMiniTrack: {
+    width: 96,
+    height: 4,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfaceSand,
+    overflow: 'hidden',
+  },
+  bondMiniFill: {
+    height: '100%',
+    borderRadius: radii.pill,
+    backgroundColor: colors.sageCta,
   },
   acornPill: {
     minHeight: 44,
@@ -1229,6 +1413,103 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: colors.sageCta,
     textAlign: 'center',
+  },
+  tinyGoalsCard: {
+    backgroundColor: colors.surfacePaper,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    borderRadius: radii.card,
+    borderCurve: 'continuous',
+    paddingHorizontal: spacing.base,
+    paddingVertical: spacing.md,
+    gap: spacing.sm,
+  },
+  tinyGoalsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  tinyGoalsHeaderRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  tinyGoalsCount: {
+    ...typography.caption,
+    fontSize: 13,
+    color: colors.sageCta,
+    fontVariant: ['tabular-nums'],
+  },
+  warmUpCompactPill: {
+    minHeight: 44,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfaceSand,
+    borderColor: colors.sageAccent,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+  },
+  warmUpCompactText: {
+    ...typography.caption,
+    fontSize: 12,
+    color: colors.sageCta,
+  },
+  tinyGoalRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm + 2,
+  },
+  tinyGoalDot: {
+    width: 20,
+    height: 20,
+    borderRadius: radii.pill,
+    borderWidth: 1.5,
+    borderColor: colors.borderLinen,
+    backgroundColor: colors.surfaceSand,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tinyGoalDotDone: {
+    borderColor: colors.sageCta,
+    backgroundColor: colors.sageCta,
+  },
+  tinyGoalLabel: {
+    ...typography.body,
+    fontSize: 14,
+    lineHeight: 20,
+    flex: 1,
+    color: colors.textEspresso,
+  },
+  tinyGoalLabelDone: {
+    color: colors.textCocoa,
+    textDecorationLine: 'line-through',
+  },
+  tinyGoalsDoneRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    flexWrap: 'wrap',
+  },
+  tinyGoalsDonePill: {
+    flex: 1,
+    minHeight: 40,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.pill,
+    backgroundColor: colors.sageCta,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  tinyGoalsDoneText: {
+    ...typography.caption,
+    fontSize: 13,
+    color: colors.textOnSage,
   },
   inputSection: {
     gap: spacing.sm,

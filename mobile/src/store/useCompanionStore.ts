@@ -30,6 +30,21 @@ export interface RoutineCustomization {
   stepDurationOverrides?: Record<string, number>;
 }
 
+export interface WarmUpRewardLog {
+  date: string;
+  count: number;
+}
+
+export type DailyGoalKey = 'checkedIn' | 'warmedUpOrRoutine' | 'focused';
+
+export interface DailyGoalsProgress {
+  date: string;
+  checkedIn: boolean;
+  warmedUpOrRoutine: boolean;
+  focused: boolean;
+  bonusClaimed: boolean;
+}
+
 export type SoundscapeId = 'none' | 'brown_noise' | 'soft_rain' | 'cozy_cafe';
 
 export type OnboardingEntry = 'welcome' | 'quiz';
@@ -100,6 +115,10 @@ export interface CompanionPersistedState {
   lastEnergyRewardDate: string | null;
   routineCustomizations: Record<string, RoutineCustomization>;
   completedRoutineCount: number;
+  bondXp: number;
+  warmUpRewardLog: WarmUpRewardLog | null;
+  dailyGoalsProgress: DailyGoalsProgress | null;
+  hasSeenHomeGuide: boolean;
   hapticsEnabled: boolean;
   reduceMotionOverride: boolean;
   dailyReminderEnabled: boolean;
@@ -139,7 +158,11 @@ export interface CompanionStore extends CompanionPersistedState {
   setFocusProfile: (profile: FocusProfile) => void;
   setFocusProfileCommittedAt: (committedAtIso: string) => void;
   setFirstWinTitle: (title: string | null) => void;
-  setDailyEnergy: (level: DailyEnergyLevel) => { awardedAcorns: number };
+  setDailyEnergy: (level: DailyEnergyLevel) => {
+    awardedAcorns: number;
+    awardedBondXp: number;
+    harmonyBonusAwarded: boolean;
+  };
   updateRoutineStepCustomization: (
     routineId: string,
     customization: RoutineCustomization
@@ -148,6 +171,15 @@ export interface CompanionStore extends CompanionPersistedState {
     focusedMinutes?: number;
     bonusAcorns?: number;
   }) => void;
+  addBondXp: (amount: number) => void;
+  recordWarmUpCompletion: () => {
+    awardedAcorns: number;
+    awardedBondXp: number;
+    harmonyBonusAwarded: boolean;
+    dailyCapReached: boolean;
+  };
+  markDailyGoal: (key: DailyGoalKey) => { harmonyBonusAwarded: boolean };
+  setHasSeenHomeGuide: (seen: boolean) => void;
   recordFocusProgress: (focusedMinutes: number, bonusAcorns?: number) => number;
   addAcorns: (amount: number) => void;
   unlockRoomItem: (itemId: string, cost: number) => boolean;
@@ -215,6 +247,10 @@ const initialPersistedState: CompanionPersistedState = {
   lastEnergyRewardDate: null,
   routineCustomizations: {},
   completedRoutineCount: 0,
+  bondXp: 0,
+  warmUpRewardLog: null,
+  dailyGoalsProgress: null,
+  hasSeenHomeGuide: false,
   hapticsEnabled: true,
   reduceMotionOverride: false,
   dailyReminderEnabled: false,
@@ -374,13 +410,38 @@ export const useCompanionStore = create<CompanionStore>()(
       setFirstWinTitle: (firstWinTitle) =>
         set({ firstWinTitle: firstWinTitle ? firstWinTitle.trim() || null : null }),
 
-      // Awards +2 Acorns at most once per local calendar day so toggling pills never farms duplicates.
+      // Awards +2 Acorns and +10 Bond XP at most once per local calendar day, plus marks checkedIn goal.
       setDailyEnergy: (level) => {
         const todayKey = getLocalDateKey();
-        const alreadyRewardedToday = get().lastEnergyRewardDate === todayKey;
+        const current = get();
+        const alreadyRewardedToday = current.lastEnergyRewardDate === todayKey;
         const awardedAcorns = alreadyRewardedToday ? 0 : 2;
+        const awardedBondXp = alreadyRewardedToday ? 0 : 10;
         const mappedEnergy: EnergyLevel =
           level === 'foggy' ? 'low' : level === 'wired' ? 'high' : 'medium';
+
+        const baseGoals: DailyGoalsProgress =
+          current.dailyGoalsProgress?.date === todayKey
+            ? current.dailyGoalsProgress
+            : {
+                date: todayKey,
+                checkedIn: false,
+                warmedUpOrRoutine: false,
+                focused: false,
+                bonusClaimed: false,
+              };
+        const updatedGoals: DailyGoalsProgress = { ...baseGoals, checkedIn: true };
+        const shouldGrantHarmony =
+          !updatedGoals.bonusClaimed &&
+          updatedGoals.checkedIn &&
+          updatedGoals.warmedUpOrRoutine &&
+          updatedGoals.focused;
+        if (shouldGrantHarmony) {
+          updatedGoals.bonusClaimed = true;
+        }
+
+        const harmonyAcorns = shouldGrantHarmony ? 10 : 0;
+        const harmonyXp = shouldGrantHarmony ? 15 : 0;
 
         set((state) => ({
           dailyEnergy: { date: todayKey, level },
@@ -388,10 +449,16 @@ export const useCompanionStore = create<CompanionStore>()(
           lastEnergyRewardDate: alreadyRewardedToday
             ? state.lastEnergyRewardDate
             : todayKey,
-          acorns: state.acorns + awardedAcorns,
+          dailyGoalsProgress: updatedGoals,
+          acorns: state.acorns + awardedAcorns + harmonyAcorns,
+          bondXp: state.bondXp + awardedBondXp + harmonyXp,
         }));
 
-        return { awardedAcorns };
+        return {
+          awardedAcorns,
+          awardedBondXp,
+          harmonyBonusAwarded: shouldGrantHarmony,
+        };
       },
 
       updateRoutineStepCustomization: (routineId, customization) =>
@@ -414,6 +481,104 @@ export const useCompanionStore = create<CompanionStore>()(
           acorns: state.acorns + safeBonus,
         }));
       },
+
+      addBondXp: (amount) => {
+        const safeAmount = Math.max(0, Math.round(amount));
+        if (safeAmount === 0) return;
+        set((state) => ({ bondXp: state.bondXp + safeAmount }));
+      },
+
+      // Caps Warm-Up rewards at 2 grants per local day (+5 Acorns & +10 Bond XP each) while still marking the daily goal.
+      recordWarmUpCompletion: () => {
+        const todayKey = getLocalDateKey();
+        const current = get();
+        const todayCount =
+          current.warmUpRewardLog?.date === todayKey ? current.warmUpRewardLog.count : 0;
+        const dailyCapReached = todayCount >= 2;
+        const awardedAcorns = dailyCapReached ? 0 : 5;
+        const awardedBondXp = dailyCapReached ? 0 : 10;
+
+        const baseGoals: DailyGoalsProgress =
+          current.dailyGoalsProgress?.date === todayKey
+            ? current.dailyGoalsProgress
+            : {
+                date: todayKey,
+                checkedIn: false,
+                warmedUpOrRoutine: false,
+                focused: false,
+                bonusClaimed: false,
+              };
+        const updatedGoals: DailyGoalsProgress = {
+          ...baseGoals,
+          warmedUpOrRoutine: true,
+        };
+        const shouldGrantHarmony =
+          !updatedGoals.bonusClaimed &&
+          updatedGoals.checkedIn &&
+          updatedGoals.warmedUpOrRoutine &&
+          updatedGoals.focused;
+        if (shouldGrantHarmony) {
+          updatedGoals.bonusClaimed = true;
+        }
+
+        const harmonyAcorns = shouldGrantHarmony ? 10 : 0;
+        const harmonyXp = shouldGrantHarmony ? 15 : 0;
+
+        set((state) => ({
+          warmUpRewardLog: dailyCapReached
+            ? { date: todayKey, count: todayCount }
+            : { date: todayKey, count: todayCount + 1 },
+          dailyGoalsProgress: updatedGoals,
+          acorns: state.acorns + awardedAcorns + harmonyAcorns,
+          bondXp: state.bondXp + awardedBondXp + harmonyXp,
+        }));
+
+        return {
+          awardedAcorns,
+          awardedBondXp,
+          harmonyBonusAwarded: shouldGrantHarmony,
+          dailyCapReached,
+        };
+      },
+
+      markDailyGoal: (key) => {
+        const todayKey = getLocalDateKey();
+        const current = get();
+        const baseGoals: DailyGoalsProgress =
+          current.dailyGoalsProgress?.date === todayKey
+            ? current.dailyGoalsProgress
+            : {
+                date: todayKey,
+                checkedIn: false,
+                warmedUpOrRoutine: false,
+                focused: false,
+                bonusClaimed: false,
+              };
+
+        const updatedGoals: DailyGoalsProgress = {
+          ...baseGoals,
+          [key]: true,
+        };
+
+        const shouldGrantHarmony =
+          !updatedGoals.bonusClaimed &&
+          updatedGoals.checkedIn &&
+          updatedGoals.warmedUpOrRoutine &&
+          updatedGoals.focused;
+        if (shouldGrantHarmony) {
+          updatedGoals.bonusClaimed = true;
+        }
+
+        set((state) => ({
+          dailyGoalsProgress: updatedGoals,
+          acorns: state.acorns + (shouldGrantHarmony ? 10 : 0),
+          bondXp: state.bondXp + (shouldGrantHarmony ? 15 : 0),
+        }));
+
+        return { harmonyBonusAwarded: shouldGrantHarmony };
+      },
+
+      setHasSeenHomeGuide: (hasSeenHomeGuide) => set({ hasSeenHomeGuide }),
 
       // Tiered focus rewards: 1 acorn for 1-9 min, 2 for 10-20 min, 3 for 21+ min.
       recordFocusProgress: (focusedMinutes, bonusAcorns = 0) => {
@@ -488,7 +653,7 @@ export const useCompanionStore = create<CompanionStore>()(
     }),
     {
       name: 'tadstep-companion-store',
-      version: 9,
+      version: 10,
       storage: createJSONStorage(() => companionStorage),
       migrate: (persistedState): CompanionPersistedState => {
         const previous = (persistedState ?? {}) as Partial<CompanionPersistedState> & {
@@ -564,6 +729,36 @@ export const useCompanionStore = create<CompanionStore>()(
             Number.isFinite(previous.completedRoutineCount)
               ? Math.max(0, Math.floor(previous.completedRoutineCount))
               : 0,
+          bondXp:
+            typeof previous.bondXp === 'number' && Number.isFinite(previous.bondXp)
+              ? Math.max(0, Math.floor(previous.bondXp))
+              : 0,
+          warmUpRewardLog:
+            previous.warmUpRewardLog &&
+            typeof previous.warmUpRewardLog.date === 'string' &&
+            typeof previous.warmUpRewardLog.count === 'number'
+              ? {
+                  date: previous.warmUpRewardLog.date,
+                  count: Math.max(0, Math.floor(previous.warmUpRewardLog.count)),
+                }
+              : null,
+          dailyGoalsProgress:
+            previous.dailyGoalsProgress &&
+            typeof previous.dailyGoalsProgress.date === 'string'
+              ? {
+                  date: previous.dailyGoalsProgress.date,
+                  checkedIn: Boolean(previous.dailyGoalsProgress.checkedIn),
+                  warmedUpOrRoutine: Boolean(
+                    previous.dailyGoalsProgress.warmedUpOrRoutine
+                  ),
+                  focused: Boolean(previous.dailyGoalsProgress.focused),
+                  bonusClaimed: Boolean(previous.dailyGoalsProgress.bonusClaimed),
+                }
+              : null,
+          hasSeenHomeGuide:
+            typeof previous.hasSeenHomeGuide === 'boolean'
+              ? previous.hasSeenHomeGuide
+              : false,
           hapticsEnabled: previous.hapticsEnabled ?? true,
           reduceMotionOverride: previous.reduceMotionOverride ?? false,
           dailyReminderEnabled: previous.dailyReminderEnabled ?? false,
@@ -601,6 +796,10 @@ export const useCompanionStore = create<CompanionStore>()(
         lastEnergyRewardDate: state.lastEnergyRewardDate,
         routineCustomizations: state.routineCustomizations,
         completedRoutineCount: state.completedRoutineCount,
+        bondXp: state.bondXp,
+        warmUpRewardLog: state.warmUpRewardLog,
+        dailyGoalsProgress: state.dailyGoalsProgress,
+        hasSeenHomeGuide: state.hasSeenHomeGuide,
         hapticsEnabled: state.hapticsEnabled,
         reduceMotionOverride: state.reduceMotionOverride,
         dailyReminderEnabled: state.dailyReminderEnabled,

@@ -123,6 +123,14 @@ export default function RootLayout() {
               contentStyle: { backgroundColor: colors.canvas },
             }}
           />
+          <Stack.Screen
+            name="warm-up"
+            options={{
+              presentation: 'fullScreenModal',
+              gestureEnabled: false,
+              contentStyle: { backgroundColor: colors.canvas },
+            }}
+          />
         </Stack.Protected>
       </Stack>
     </SafeAreaProvider>

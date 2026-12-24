@@ -117,6 +117,8 @@ export default function ActiveSessionScreen() {
   const selectedSoundscape = useCompanionStore((state) => state.selectedSoundscape);
   const setSelectedSoundscape = useCompanionStore((state) => state.setSelectedSoundscape);
   const recordFocusProgress = useCompanionStore((state) => state.recordFocusProgress);
+  const addBondXp = useCompanionStore((state) => state.addBondXp);
+  const markDailyGoal = useCompanionStore((state) => state.markDailyGoal);
 
   const sessionTitle = rawTask || `Quiet focus with ${mascotName}`;
 
@@ -240,6 +242,8 @@ export default function ActiveSessionScreen() {
     const actualMinutes = Math.floor(elapsedSeconds / 60);
     const plannedMinutes = Math.max(1, Math.round(totalMs / 60_000));
     const earnedAcorns = recordFocusProgress(actualMinutes);
+    addBondXp(20);
+    markDailyGoal('focused');
 
     if (endedEarly) {
       triggerLightHaptic();

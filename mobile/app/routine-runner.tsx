@@ -91,6 +91,8 @@ export default function RoutineRunnerScreen() {
   const recordRoutineCompletion = useCompanionStore(
     (state) => state.recordRoutineCompletion
   );
+  const addBondXp = useCompanionStore((state) => state.addBondXp);
+  const markDailyGoal = useCompanionStore((state) => state.markDailyGoal);
 
   const customization = routineCustomizations[routine.id];
   const resolvedSteps = resolveRoutineSteps(routine, customization);
@@ -110,6 +112,7 @@ export default function RoutineRunnerScreen() {
   const [summaryCompletedSteps, setSummaryCompletedSteps] = useState(0);
   const [summaryMinutes, setSummaryMinutes] = useState(0);
   const [summaryAcorns, setSummaryAcorns] = useState(0);
+  const [summaryHarmonyBonus, setSummaryHarmonyBonus] = useState(false);
 
   const activeStepsRef = useRef<ResolvedRoutineStep[]>([]);
   const currentIndexRef = useRef(0);
@@ -150,9 +153,10 @@ export default function RoutineRunnerScreen() {
     setSummaryCompletedSteps(completedSteps);
     setSummaryMinutes(actualMinutes);
 
-    // Only award +15 Acorns and log to Weekly Rhythm when at least 1 step was completed.
+    // Only award +15 Acorns, +20 Bond XP, and log to Weekly Rhythm when at least 1 step was completed.
     if (completedSteps <= 0) {
       setSummaryAcorns(0);
+      setSummaryHarmonyBonus(false);
       triggerLightHaptic();
       return;
     }
@@ -163,6 +167,9 @@ export default function RoutineRunnerScreen() {
       focusedMinutes: actualMinutes,
       bonusAcorns: ROUTINE_COMPLETION_ACORNS,
     });
+    addBondXp(20);
+    const { harmonyBonusAwarded } = markDailyGoal('warmedUpOrRoutine');
+    setSummaryHarmonyBonus(harmonyBonusAwarded);
 
     const completedAtIso = new Date().toISOString();
     insertFocusSession({
@@ -183,7 +190,13 @@ export default function RoutineRunnerScreen() {
       .catch(() => {
         void syncDeskBuddyWidget();
       });
-  }, [mascotId, recordRoutineCompletion, routine.title]);
+  }, [
+    addBondXp,
+    markDailyGoal,
+    mascotId,
+    recordRoutineCompletion,
+    routine.title,
+  ]);
 
   const startStepAtIndex = useCallback((nextIndex: number, stepsList: ResolvedRoutineStep[]) => {
     const targetStep = stepsList[nextIndex];
@@ -656,9 +669,15 @@ export default function RoutineRunnerScreen() {
                 <View style={styles.rewardBadge}>
                   <AcornIcon size={17} color={colors.textOnTerracotta} />
                   <Text style={styles.rewardBadgeText} maxFontSizeMultiplier={1.2}>
-                    +{summaryAcorns} Acorns earned
+                    +{summaryAcorns} Acorns · +20 Bond XP
                   </Text>
                 </View>
+              ) : null}
+
+              {summaryHarmonyBonus ? (
+                <Text style={styles.harmonyBonusLine}>
+                  Daily Harmony Bonus unlocked: +10 Acorns · +15 Bond XP
+                </Text>
               ) : null}
 
               <Text style={[typography.display, styles.centeredText]}>
@@ -1259,6 +1278,12 @@ const styles = StyleSheet.create({
     ...typography.caption,
     fontSize: 14,
     color: colors.textOnTerracotta,
+  },
+  harmonyBonusLine: {
+    ...typography.caption,
+    fontSize: 13,
+    color: colors.sageCta,
+    textAlign: 'center',
   },
   completeCopy: {
     ...typography.body,

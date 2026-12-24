@@ -6,6 +6,7 @@ import {
   CupSoda,
   Disc3,
   Flame,
+  Heart,
   LampDesk,
   Settings,
   Sprout,
@@ -28,6 +29,7 @@ import { MicroLottie } from '@/components/MicroLottie';
 import { type FocusSessionRecord, listRecentFocusSessions } from '@/db/schema';
 import { useCompanionStore } from '@/store/useCompanionStore';
 import { colors, layout, radii, shadows, spacing, typography } from '@/theme/tokens';
+import { getBondProgress } from '@/utils/companionBond';
 import {
   triggerLightHaptic,
   triggerSelectionHaptic,
@@ -180,6 +182,7 @@ export default function CozyRoomTabScreen() {
   const mascotId = useCompanionStore((state) => state.mascotId);
   const mascotName = useCompanionStore((state) => state.mascotName);
   const acorns = useCompanionStore((state) => state.acorns);
+  const bondXp = useCompanionStore((state) => state.bondXp);
   const totalFocusedMinutes = useCompanionStore((state) => state.totalFocusedMinutes);
   const unlockedRoomItems = useCompanionStore((state) => state.unlockedRoomItems);
   const equippedRoomItems = useCompanionStore((state) => state.equippedRoomItems);
@@ -277,6 +280,7 @@ export default function CozyRoomTabScreen() {
   const equippedItems = COZY_ROOM_ITEMS.filter((item) =>
     equippedRoomItems.includes(item.id)
   );
+  const bond = getBondProgress(bondXp);
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
@@ -362,6 +366,40 @@ export default function CozyRoomTabScreen() {
               </Text>
             </View>
           ) : null}
+
+          <View style={styles.bondCard}>
+            <View style={styles.bondCardHeader}>
+              <View style={styles.bondTitleRow}>
+                <View style={styles.bondLevelBadge}>
+                  <Heart size={13} color={colors.textOnTerracotta} strokeWidth={2.2} />
+                  <Text style={styles.bondLevelText} maxFontSizeMultiplier={1.2}>
+                    Lv {bond.level}
+                  </Text>
+                </View>
+                <Text style={styles.bondTitleText}>{bond.title}</Text>
+              </View>
+              <Text style={styles.bondXpValue} maxFontSizeMultiplier={1.2}>
+                {bond.isMaxLevel
+                  ? 'Max Bond'
+                  : `${bond.currentLevelXp} / ${bond.nextLevelXp} XP`}
+              </Text>
+            </View>
+
+            <View style={styles.bondTrack}>
+              <View
+                style={[
+                  styles.bondFill,
+                  { width: `${Math.max(4, Math.round(bond.progressRatio * 100))}%` },
+                ]}
+              />
+            </View>
+
+            <Text style={typography.caption}>
+              {bond.isMaxLevel
+                ? `You and ${mascotName} reached maximum bond together.`
+                : `Next milestone: Lv ${bond.level + 1} · ${bond.nextTitle}`}
+            </Text>
+          </View>
 
           <View style={styles.roomStageCard}>
             <Pressable
@@ -640,6 +678,66 @@ const styles = StyleSheet.create({
     padding: spacing.gutter,
     gap: spacing.sm,
     alignItems: 'flex-start',
+  },
+  bondCard: {
+    backgroundColor: colors.surfacePaper,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    borderRadius: radii.card,
+    borderCurve: 'continuous',
+    padding: spacing.base,
+    gap: spacing.sm,
+  },
+  bondCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    flexWrap: 'wrap',
+  },
+  bondTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  bondLevelBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.terracotta,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 4,
+  },
+  bondLevelText: {
+    ...typography.caption,
+    fontSize: 13,
+    color: colors.textOnTerracotta,
+    fontVariant: ['tabular-nums'],
+  },
+  bondTitleText: {
+    ...typography.cardTitle,
+    fontSize: 16,
+    lineHeight: 22,
+    color: colors.textEspresso,
+  },
+  bondXpValue: {
+    ...typography.caption,
+    fontSize: 13,
+    color: colors.sageCta,
+    fontVariant: ['tabular-nums'],
+  },
+  bondTrack: {
+    width: '100%',
+    height: 8,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfaceSand,
+    overflow: 'hidden',
+  },
+  bondFill: {
+    height: '100%',
+    borderRadius: radii.pill,
+    backgroundColor: colors.sageCta,
   },
   rewardBadge: {
     flexDirection: 'row',

@@ -25,3 +25,8 @@ export function triggerSuccessHaptic(): void {
   if (!isHapticsActive()) return;
   Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
 }
+
+export function triggerWarningHaptic(): void {
+  if (!isHapticsActive()) return;
+  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+}
