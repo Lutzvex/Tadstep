@@ -38,7 +38,50 @@
       ],
       "expo-sqlite",
       "expo-audio",
-      "expo-asset"
+      "expo-asset",
+      "expo-notifications",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow Tadstep to use your microphone for Voice Brain Dump.",
+          "speechRecognitionPermission": "Allow Tadstep to turn your spoken thoughts into Brain Dump tasks.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox",
+            "com.google.android.as"
+          ]
+        }
+      ],
+      [
+        "expo-widgets",
+        {
+          "bundleIdentifier": "com.tadstep.app.widgets",
+          "groupIdentifier": "group.com.tadstep.app",
+          "enableAndroid": true,
+          "widgets": [
+            {
+              "name": "TadstepDeskBuddyWidget",
+              "displayName": "Tadstep Desk Buddy",
+              "description": "Keep Hazel or Bara on your home screen and start a gentle 5-minute focus session.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium"
+                ],
+                "contentMarginsDisabled": false,
+                "initialLayout": "./src/widgets/TadstepDeskBuddyWidget.ios.tsx"
+              },
+              "android": {
+                "minWidth": 180,
+                "minHeight": 110,
+                "targetCellWidth": 4,
+                "targetCellHeight": 2,
+                "resizeMode": "both",
+                "initialLayout": "./src/widgets/TadstepDeskBuddyWidget.android.tsx"
+              }
+            }
+          ]
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

@@ -45,7 +45,7 @@ const MASCOT_ASSETS: Record<MascotId, MascotAssetConfig> = {
   squirrel: {
     lottie: require('@/assets/lottie/squirrel-master.json') as AnimationObject,
     fallbackImage: require('@/assets/images/mascot-squirrel.jpeg') as ImageSource,
-    defaultLabel: 'Jack the Focused Squirrel sitting at a cozy wooden desk with a sage laptop',
+    defaultLabel: 'Hazel the Focused Squirrel sitting at a cozy wooden desk with a sage laptop',
   },
   capybara: {
     lottie: require('@/assets/lottie/capybara-master.json') as AnimationObject,

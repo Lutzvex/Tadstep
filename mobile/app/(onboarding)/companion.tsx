@@ -15,6 +15,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MascotStage, type MascotMood } from '@/components/MascotStage';
+import { syncDeskBuddyWidget } from '@/services/widgetSync';
 import {
   DEFAULT_MASCOT_NAMES,
   type MascotId,
@@ -46,11 +47,11 @@ const MASCOT_OPTIONS: readonly MascotCardOption[] = [
 ];
 
 const NAME_SUGGESTIONS: Record<MascotId, readonly string[]> = {
-  squirrel: ['Pip', 'Acorn', 'Clover'],
-  capybara: ['Mochi', 'Yuzu', 'Pebble'],
+  squirrel: ['Hazel', 'Pip', 'Clover'],
+  capybara: ['Bara', 'Mochi', 'Yuzu'],
 };
 
-const KNOWN_DEFAULT_NAMES = ['Jack', 'Bara', 'Pip', 'Mochi'];
+const KNOWN_DEFAULT_NAMES = ['Hazel', 'Jack', 'Bara', 'Pip', 'Mochi'];
 
 export default function CompanionOnboardingScreen() {
   const { width } = useWindowDimensions();
@@ -102,6 +103,7 @@ export default function CompanionOnboardingScreen() {
     setNameInput(nextName);
     setPettedCardId(nextId);
     setValidationMessage(null);
+    void syncDeskBuddyWidget();
   };
 
   const handleSelectSuggestion = (suggested: string) => {
@@ -111,6 +113,7 @@ export default function CompanionOnboardingScreen() {
     setMascotName(suggested);
     setNameStepMood('petted');
     setValidationMessage(null);
+    void syncDeskBuddyWidget();
   };
 
   const handleBack = () => {
@@ -137,6 +140,7 @@ export default function CompanionOnboardingScreen() {
       setNameInput(confirmedName);
       setNameStepMood('petted');
       setStep(1);
+      void syncDeskBuddyWidget();
       return;
     }
 
@@ -148,6 +152,7 @@ export default function CompanionOnboardingScreen() {
 
     triggerSelectionHaptic();
     setMascotName(trimmed);
+    void syncDeskBuddyWidget();
     router.push('/(onboarding)/quiz');
   };
 

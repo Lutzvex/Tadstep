@@ -3,9 +3,13 @@ import {
   Armchair,
   Check,
   Coffee,
+  CupSoda,
+  Disc3,
+  Flame,
   LampDesk,
   Settings,
   Sprout,
+  TreeDeciduous,
 } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import {
@@ -31,7 +35,15 @@ import {
 } from '@/utils/haptics';
 import { useEffectiveReducedMotion } from '@/utils/motion';
 
-type DecorIconKey = 'lamp' | 'plant' | 'mug' | 'cushion';
+type DecorIconKey =
+  | 'lamp'
+  | 'plant'
+  | 'mug'
+  | 'cushion'
+  | 'tea-set'
+  | 'bonsai'
+  | 'candle'
+  | 'vinyl';
 
 interface CozyRoomItem {
   id: string;
@@ -39,6 +51,7 @@ interface CozyRoomItem {
   description: string;
   cost: number;
   icon: DecorIconKey;
+  accentTint: 'sand' | 'warm' | 'sage';
 }
 
 const COZY_ROOM_ITEMS: readonly CozyRoomItem[] = [
@@ -48,6 +61,7 @@ const COZY_ROOM_ITEMS: readonly CozyRoomItem[] = [
     description: 'Soft amber light beside your workspace.',
     cost: 0,
     icon: 'lamp',
+    accentTint: 'warm',
   },
   {
     id: 'tea-mug',
@@ -55,6 +69,7 @@ const COZY_ROOM_ITEMS: readonly CozyRoomItem[] = [
     description: 'A quiet warm mug right next to your buddy.',
     cost: 0,
     icon: 'mug',
+    accentTint: 'sand',
   },
   {
     id: 'potted-fern',
@@ -62,6 +77,15 @@ const COZY_ROOM_ITEMS: readonly CozyRoomItem[] = [
     description: 'Calm green leaves on the corner of your desk.',
     cost: 5,
     icon: 'plant',
+    accentTint: 'sage',
+  },
+  {
+    id: 'ceramic-tea-set',
+    name: 'Ceramic Tea Set',
+    description: 'Hand-thrown teapot and tiny cup for unhurried focus.',
+    cost: 8,
+    icon: 'tea-set',
+    accentTint: 'warm',
   },
   {
     id: 'linen-cushion',
@@ -69,6 +93,31 @@ const COZY_ROOM_ITEMS: readonly CozyRoomItem[] = [
     description: 'Extra cozy seating for steady focus blocks.',
     cost: 10,
     icon: 'cushion',
+    accentTint: 'sand',
+  },
+  {
+    id: 'mini-bonsai',
+    name: 'Mini Bonsai',
+    description: 'A patient miniature tree growing beside your notebook.',
+    cost: 12,
+    icon: 'bonsai',
+    accentTint: 'sage',
+  },
+  {
+    id: 'beeswax-candle',
+    name: 'Warm Beeswax Candle',
+    description: 'Gentle honey-colored glow for quiet evening sessions.',
+    cost: 15,
+    icon: 'candle',
+    accentTint: 'warm',
+  },
+  {
+    id: 'lofi-vinyl-player',
+    name: 'Lo-Fi Vinyl Player',
+    description: 'Classic wooden turntable spinning calm desk grooves.',
+    cost: 18,
+    icon: 'vinyl',
+    accentTint: 'sage',
   },
 ];
 
@@ -93,6 +142,14 @@ function renderDecorIcon(icon: DecorIconKey, color: string, size = 20) {
       return <Coffee size={size} color={color} strokeWidth={1.75} />;
     case 'cushion':
       return <Armchair size={size} color={color} strokeWidth={1.75} />;
+    case 'tea-set':
+      return <CupSoda size={size} color={color} strokeWidth={1.75} />;
+    case 'bonsai':
+      return <TreeDeciduous size={size} color={color} strokeWidth={1.75} />;
+    case 'candle':
+      return <Flame size={size} color={color} strokeWidth={1.75} />;
+    case 'vinyl':
+      return <Disc3 size={size} color={color} strokeWidth={1.75} />;
   }
 }
 
@@ -398,10 +455,23 @@ export default function CozyRoomTabScreen() {
                       pressed ? styles.pressedOpacity : null,
                     ]}
                   >
-                    <View style={styles.itemIconWrap}>
+                    <View
+                      style={[
+                        styles.itemIconWrap,
+                        item.accentTint === 'warm'
+                          ? styles.itemIconWarm
+                          : item.accentTint === 'sage'
+                            ? styles.itemIconSage
+                            : null,
+                      ]}
+                    >
                       {renderDecorIcon(
                         item.icon,
-                        isEquipped ? colors.sageCta : colors.textEspresso,
+                        isEquipped
+                          ? colors.sageCta
+                          : item.accentTint === 'warm'
+                            ? colors.textOnTerracotta
+                            : colors.textEspresso,
                         20
                       )}
                     </View>
@@ -693,6 +763,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceSand,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  itemIconWarm: {
+    backgroundColor: '#F3DFCF',
+  },
+  itemIconSage: {
+    backgroundColor: '#E5EFE8',
   },
   itemCopy: {
     flex: 1,

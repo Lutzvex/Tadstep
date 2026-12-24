@@ -18,6 +18,7 @@ export default function OnboardingLayout() {
       <Stack.Screen name="analysis" />
       <Stack.Screen name="signup" />
       <Stack.Screen name="paywall" />
+      <Stack.Screen name="setup-permissions" />
     </Stack>
   );
 }

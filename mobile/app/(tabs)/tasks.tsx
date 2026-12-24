@@ -2,8 +2,11 @@ import { router, useFocusEffect } from 'expo-router';
 import {
   ArrowDown,
   ArrowUp,
+  BookOpen,
   Check,
   ListTree,
+  Lock,
+  Mic,
   Play,
   Plus,
   RotateCcw,
@@ -11,11 +14,12 @@ import {
   Trash2,
   X,
 } from 'lucide-react-native';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Keyboard,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -30,17 +34,31 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AcornIcon } from '@/components/AcornIcon';
 import { MascotStage } from '@/components/MascotStage';
 import { MicroLottie } from '@/components/MicroLottie';
+import { VoiceBrainDumpModal } from '@/components/VoiceBrainDumpModal';
+import {
+  TASK_TEMPLATE_SEGMENTS,
+  TASK_TEMPLATES,
+  type TaskTemplate,
+  type TaskTemplateSegment,
+} from '@/data/taskTemplates';
+import { upsertCachedTaskBreakdown } from '@/db/schema';
 import {
   createTask,
   deleteTask,
   listTasks,
   moveTaskBucket,
+  type TaskBucket,
   toggleTaskStatus,
   type TaskRecord,
 } from '@/db/tasks';
+import { presentProPaywall, useProStatus } from '@/services/purchases';
 import { type EnergyLevel, useCompanionStore } from '@/store/useCompanionStore';
 import { colors, layout, radii, shadows, spacing, typography } from '@/theme/tokens';
-import { triggerLightHaptic, triggerSelectionHaptic } from '@/utils/haptics';
+import {
+  triggerLightHaptic,
+  triggerSelectionHaptic,
+  triggerSuccessHaptic,
+} from '@/utils/haptics';
 import { useEffectiveReducedMotion } from '@/utils/motion';
 
 const TOP_3_CAP = 3;
@@ -87,6 +105,7 @@ function pickRouletteTask(
 export default function TasksTabScreen() {
   const { width } = useWindowDimensions();
   const reducedMotion = useEffectiveReducedMotion();
+  const { isPro: isProEntitlement, refresh: refreshProStatus } = useProStatus();
 
   const mascotId = useCompanionStore((state) => state.mascotId);
   const energyLevel = useCompanionStore((state) => state.energyLevel);
@@ -106,6 +125,18 @@ export default function TasksTabScreen() {
   const [rouletteNote, setRouletteNote] = useState<string | null>(null);
   const [acornPopKey, setAcornPopKey] = useState<number | null>(null);
 
+  const [templatesOpen, setTemplatesOpen] = useState(false);
+  const [activeSegment, setActiveSegment] =
+    useState<TaskTemplateSegment>('Study & Thesis');
+  const [templateTarget, setTemplateTarget] = useState<TaskBucket>('top_3');
+  const [templateNotice, setTemplateNotice] = useState<string | null>(null);
+  const [templateBusy, setTemplateBusy] = useState(false);
+  const [unlockedProLocally, setUnlockedProLocally] = useState(false);
+  const [voiceModalOpen, setVoiceModalOpen] = useState(false);
+
+  const isPro = isProEntitlement || unlockedProLocally;
+
+  const captureInputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const rouletteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const acornPopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Prevent repeated checkbox toggles on the same task from awarding duplicate acorns.
@@ -168,6 +199,38 @@ export default function TasksTabScreen() {
     acornPopTimerRef.current = setTimeout(() => {
       setAcornPopKey((current) => (current === nextKey ? null : current));
     }, 1500);
+  };
+
+  const handleSaveVoiceTask = async (title: string, requestedBucket: TaskBucket) => {
+    const wantsTop3 = requestedBucket === 'top_3';
+    const top3IsFull = pendingTop3.length >= TOP_3_CAP;
+    const assignedBucket: TaskBucket =
+      wantsTop3 && !top3IsFull ? 'top_3' : 'brain_dump';
+
+    const created = await createTask({
+      title,
+      bucket: assignedBucket,
+      energyLevel: draftEnergy,
+    });
+
+    setTasks((prev) => [created, ...prev]);
+    setTop3CapNotice(
+      wantsTop3 && top3IsFull
+        ? 'Your top 3 is full, so your spoken task was saved gently in Brain Dump.'
+        : null
+    );
+    setCaptureNote(
+      assignedBucket === 'top_3'
+        ? `Saved "${title}" to Today's Top 3.`
+        : `Saved "${title}" to Brain Dump.`
+    );
+  };
+
+  const handleVoiceFallbackToTyping = () => {
+    setVoiceModalOpen(false);
+    setTimeout(() => {
+      captureInputRef.current?.focus();
+    }, 140);
   };
 
   const handleQuickCapture = async () => {
@@ -333,6 +396,64 @@ export default function TasksTabScreen() {
     });
   };
 
+  const handleAddTemplate = async (template: TaskTemplate) => {
+    if (templateBusy) return;
+    setTemplateNotice(null);
+
+    if (template.isPro && !isPro) {
+      triggerSelectionHaptic();
+      setTemplateBusy(true);
+      const outcome = await presentProPaywall();
+      setTemplateBusy(false);
+
+      if (outcome !== 'purchased' && outcome !== 'restored') {
+        setTemplateNotice(
+          outcome === 'cancelled'
+            ? 'No rush. The first template in every category is always free.'
+            : 'Extra template packs unlock with Tadstep Pro. Free starter templates are ready right now.'
+        );
+        return;
+      }
+
+      triggerSuccessHaptic();
+      setUnlockedProLocally(true);
+      refreshProStatus().catch(() => {});
+    }
+
+    const wantsTop3 = templateTarget === 'top_3';
+    const top3IsFull = pendingTop3.length >= TOP_3_CAP;
+    const assignedBucket: TaskBucket =
+      wantsTop3 && !top3IsFull ? 'top_3' : 'brain_dump';
+
+    try {
+      const created = await createTask({
+        title: template.title,
+        bucket: assignedBucket,
+        energyLevel: template.energyLevel,
+      });
+
+      await upsertCachedTaskBreakdown({
+        rawTask: template.title,
+        steps: template.steps.map((step) => ({ ...step })),
+        source: 'cache',
+      });
+
+      triggerSuccessHaptic();
+      setTasks((prev) => [created, ...prev]);
+      setTemplatesOpen(false);
+      setTop3CapNotice(
+        wantsTop3 && top3IsFull
+          ? 'Your top 3 is full, so this template was placed gently in Brain Dump with its steps ready.'
+          : null
+      );
+      setCaptureNote(
+        `Added "${template.title}" with ${template.steps.length} tiny steps ready.`
+      );
+    } catch {
+      setTemplateNotice('Could not add that template right now. Try again.');
+    }
+  };
+
   const handleRunRoulette = (excludeTaskId?: string) => {
     Keyboard.dismiss();
     setRouletteNote(null);
@@ -470,15 +591,37 @@ export default function TasksTabScreen() {
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={[styles.topBar, { paddingHorizontal: horizontalPadding }]}>
           <View style={styles.topBarInner}>
             <Text style={styles.headerTitle}>Tasks</Text>
-            <View style={styles.capPill}>
-              <Text style={styles.capPillText} maxFontSizeMultiplier={1.25}>
-                Top 3: {pendingTop3.length}/{TOP_3_CAP}
-              </Text>
+            <View style={styles.topBarActions}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Open ADHD task templates"
+                onPress={() => {
+                  Keyboard.dismiss();
+                  triggerSelectionHaptic();
+                  setTemplateNotice(null);
+                  setTemplatesOpen(true);
+                }}
+                style={({ pressed }) => [
+                  styles.templatesPill,
+                  pressed ? styles.pressedOpacity : null,
+                ]}
+              >
+                <BookOpen size={15} color={colors.sageCta} strokeWidth={1.9} />
+                <Text style={styles.templatesPillText} maxFontSizeMultiplier={1.25}>
+                  Templates
+                </Text>
+              </Pressable>
+
+              <View style={styles.capPill}>
+                <Text style={styles.capPillText} maxFontSizeMultiplier={1.25}>
+                  Top 3: {pendingTop3.length}/{TOP_3_CAP}
+                </Text>
+              </View>
             </View>
           </View>
         </View>
@@ -519,6 +662,7 @@ export default function TasksTabScreen() {
                 ]}
               >
                 <TextInput
+                  ref={captureInputRef}
                   accessibilityLabel="Quick capture a task into Brain Dump"
                   value={draftTitle}
                   onChangeText={(text) => {
@@ -534,6 +678,22 @@ export default function TasksTabScreen() {
                   maxLength={120}
                   style={styles.captureInput}
                 />
+
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Voice Brain Dump"
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    triggerSelectionHaptic();
+                    setVoiceModalOpen(true);
+                  }}
+                  style={({ pressed }) => [
+                    styles.micIconButton,
+                    pressed ? styles.pressedOpacity : null,
+                  ]}
+                >
+                  <Mic size={18} color={colors.sageCta} strokeWidth={1.9} />
+                </Pressable>
 
                 <Pressable
                   accessibilityRole="button"
@@ -845,6 +1005,195 @@ export default function TasksTabScreen() {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <Modal
+        transparent
+        animationType="fade"
+        visible={templatesOpen}
+        onRequestClose={() => setTemplatesOpen(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <Pressable
+            accessibilityLabel="Close task templates"
+            onPress={() => setTemplatesOpen(false)}
+            style={[StyleSheet.absoluteFill, styles.modalBackdrop]}
+          />
+          <View style={styles.modalSheet}>
+            <View style={styles.modalHeader}>
+              <Text style={typography.cardTitle}>Task Templates</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close templates"
+                hitSlop={layout.hitSlop}
+                onPress={() => setTemplatesOpen(false)}
+                style={styles.modalCloseButton}
+              >
+                <X size={19} color={colors.textEspresso} strokeWidth={1.85} />
+              </Pressable>
+            </View>
+
+            <Text style={typography.caption}>
+              Pick a ready-made starter with tiny steps already broken down.
+            </Text>
+
+            <View style={styles.targetSwitchRow}>
+              {(
+                [
+                  { id: 'top_3', label: "Add to Today's Top 3" },
+                  { id: 'brain_dump', label: 'Add to Brain Dump' },
+                ] as const
+              ).map((option) => {
+                const selected = templateTarget === option.id;
+                return (
+                  <Pressable
+                    key={option.id}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: selected }}
+                    onPress={() => {
+                      triggerSelectionHaptic();
+                      setTemplateTarget(option.id);
+                    }}
+                    style={({ pressed }) => [
+                      styles.targetPill,
+                      selected ? styles.targetPillActive : null,
+                      pressed ? styles.pressedOpacity : null,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.targetPillText,
+                        selected ? styles.targetPillTextActive : null,
+                      ]}
+                      maxFontSizeMultiplier={1.2}
+                    >
+                      {option.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.segmentRow}
+            >
+              {TASK_TEMPLATE_SEGMENTS.map((segment) => {
+                const selected = activeSegment === segment;
+                return (
+                  <Pressable
+                    key={segment}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected }}
+                    onPress={() => {
+                      triggerSelectionHaptic();
+                      setActiveSegment(segment);
+                      setTemplateNotice(null);
+                    }}
+                    style={({ pressed }) => [
+                      styles.segmentPill,
+                      selected ? styles.segmentPillActive : null,
+                      pressed ? styles.pressedOpacity : null,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.segmentPillText,
+                        selected ? styles.segmentPillTextActive : null,
+                      ]}
+                      maxFontSizeMultiplier={1.2}
+                    >
+                      {segment}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+
+            {templateNotice ? (
+              <View accessibilityLiveRegion="polite" style={styles.warmBanner}>
+                <Text style={styles.warmBannerText}>{templateNotice}</Text>
+              </View>
+            ) : null}
+
+            <ScrollView
+              style={styles.templateListScroll}
+              contentContainerStyle={styles.templateListContent}
+              showsVerticalScrollIndicator={false}
+            >
+              {TASK_TEMPLATES.filter((item) => item.segment === activeSegment).map(
+                (template) => {
+                  const locked = template.isPro && !isPro;
+                  return (
+                    <Pressable
+                      key={template.id}
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        locked
+                          ? `${template.title}, Tadstep Pro template`
+                          : `Add template ${template.title}`
+                      }
+                      disabled={templateBusy}
+                      onPress={() => handleAddTemplate(template)}
+                      style={({ pressed }) => [
+                        styles.templateCard,
+                        pressed ? styles.pressedOpacity : null,
+                      ]}
+                    >
+                      <View style={styles.templateTopRow}>
+                        <Text style={styles.templateTitle}>{template.title}</Text>
+                        <View
+                          style={[
+                            styles.templateActionBadge,
+                            locked ? styles.templateProBadge : styles.templateAddBadge,
+                          ]}
+                        >
+                          {locked ? (
+                            <Lock
+                              size={12}
+                              color={colors.textOnTerracotta}
+                              strokeWidth={2}
+                            />
+                          ) : (
+                            <Plus size={13} color={colors.textOnSage} strokeWidth={2.2} />
+                          )}
+                          <Text
+                            style={
+                              locked
+                                ? styles.templateProBadgeText
+                                : styles.templateAddBadgeText
+                            }
+                            maxFontSizeMultiplier={1.2}
+                          >
+                            {locked ? 'Pro' : 'Add'}
+                          </Text>
+                        </View>
+                      </View>
+
+                      <Text style={typography.caption}>
+                        {template.estimatedMinutes}m window · {template.steps.length} tiny
+                        steps
+                      </Text>
+
+                      <Text style={styles.templateFirstStep} numberOfLines={2}>
+                        Step 1: {template.steps[0]?.label}
+                      </Text>
+                    </Pressable>
+                  );
+                }
+              )}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      <VoiceBrainDumpModal
+        visible={voiceModalOpen}
+        isTopThreeFull={pendingTop3.length >= TOP_3_CAP}
+        onClose={() => setVoiceModalOpen(false)}
+        onFallbackToTyping={handleVoiceFallbackToTyping}
+        onSaveTask={handleSaveVoiceTask}
+      />
     </SafeAreaView>
   );
 }
@@ -874,6 +1223,27 @@ const styles = StyleSheet.create({
     ...typography.screenTitle,
     fontSize: 22,
     lineHeight: 28,
+  },
+  topBarActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  templatesPill: {
+    minHeight: 44,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfacePaper,
+    borderColor: colors.sageCta,
+    borderWidth: 1.5,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  templatesPillText: {
+    ...typography.caption,
+    fontSize: 13,
+    color: colors.sageCta,
   },
   capPill: {
     minHeight: 36,
@@ -958,6 +1328,16 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: spacing.sm,
     color: colors.textEspresso,
+  },
+  micIconButton: {
+    width: 44,
+    height: 44,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfaceSand,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   addPillButton: {
     minHeight: 44,
@@ -1320,5 +1700,154 @@ const styles = StyleSheet.create({
   },
   pressedOpacity: {
     opacity: 0.8,
+  },
+  modalOverlay: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: layout.screenGutter,
+  },
+  modalBackdrop: {
+    backgroundColor: 'rgba(46, 38, 32, 0.36)',
+  },
+  modalSheet: {
+    width: '100%',
+    maxWidth: layout.maxContentWidth,
+    maxHeight: '86%',
+    flexShrink: 1,
+    backgroundColor: colors.surfacePaper,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    borderRadius: radii.sheet,
+    borderCurve: 'continuous',
+    padding: spacing.lg,
+    gap: spacing.md,
+    boxShadow: shadows.elevated,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  modalCloseButton: {
+    width: layout.minTouchTarget,
+    height: layout.minTouchTarget,
+    marginRight: -12,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  targetSwitchRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  targetPill: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfaceSand,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.sm,
+  },
+  targetPillActive: {
+    backgroundColor: colors.sageCta,
+    borderColor: colors.sageCta,
+  },
+  targetPillText: {
+    ...typography.caption,
+    fontSize: 13,
+    color: colors.textEspresso,
+  },
+  targetPillTextActive: {
+    color: colors.textOnSage,
+  },
+  segmentRow: {
+    gap: spacing.sm,
+    paddingVertical: 2,
+  },
+  segmentPill: {
+    minHeight: 44,
+    borderRadius: radii.pill,
+    backgroundColor: colors.canvas,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    paddingHorizontal: spacing.base,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  segmentPillActive: {
+    backgroundColor: colors.surfaceSand,
+    borderColor: colors.sageCta,
+    borderWidth: 1.5,
+  },
+  segmentPillText: {
+    ...typography.caption,
+    fontSize: 13,
+    color: colors.textCocoa,
+  },
+  segmentPillTextActive: {
+    color: colors.textEspresso,
+  },
+  templateListScroll: {
+    flexShrink: 1,
+  },
+  templateListContent: {
+    gap: spacing.sm + 2,
+    paddingBottom: spacing.sm,
+  },
+  templateCard: {
+    backgroundColor: colors.canvas,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    borderRadius: radii.card,
+    borderCurve: 'continuous',
+    padding: spacing.base,
+    gap: spacing.xs + 2,
+  },
+  templateTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  templateTitle: {
+    ...typography.cardTitle,
+    fontSize: 15,
+    lineHeight: 21,
+    flex: 1,
+    color: colors.textEspresso,
+  },
+  templateActionBadge: {
+    minHeight: 30,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  templateAddBadge: {
+    backgroundColor: colors.sageCta,
+  },
+  templateProBadge: {
+    backgroundColor: colors.terracotta,
+  },
+  templateAddBadgeText: {
+    ...typography.caption,
+    fontSize: 12,
+    color: colors.textOnSage,
+  },
+  templateProBadgeText: {
+    ...typography.caption,
+    fontSize: 12,
+    color: colors.textOnTerracotta,
+  },
+  templateFirstStep: {
+    ...typography.caption,
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.textCocoa,
   },
 });

@@ -18,9 +18,19 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AcornIcon } from '@/components/AcornIcon';
 import { MascotStage, type MascotMood } from '@/components/MascotStage';
 import { TadstepLogo } from '@/components/TadstepLogo';
-import { getTodayFocusSessionCount, initDatabase } from '@/db/schema';
+import {
+  getTodayFocusSessionCount,
+  getWeeklyFocusSummary,
+  initDatabase,
+  type WeeklyFocusSummary,
+} from '@/db/schema';
 import { listTasks, type TaskRecord } from '@/db/tasks';
-import { type EnergyLevel, useCompanionStore } from '@/store/useCompanionStore';
+import { syncDeskBuddyWidget } from '@/services/widgetSync';
+import {
+  type EnergyLevel,
+  getLocalDateKey,
+  useCompanionStore,
+} from '@/store/useCompanionStore';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 import {
   triggerLightHaptic,
@@ -74,7 +84,13 @@ export default function FocusTabScreen() {
   const energyLevel = useCompanionStore((state) => state.energyLevel);
   const dailyGoal = useCompanionStore((state) => state.dailyGoal);
   const defaultFocusMinutes = useCompanionStore((state) => state.defaultFocusMinutes);
+  const welcomeBackDaysAway = useCompanionStore((state) => state.welcomeBackDaysAway);
+  const welcomeBackDismissedDate = useCompanionStore(
+    (state) => state.welcomeBackDismissedDate
+  );
   const setEnergyLevel = useCompanionStore((state) => state.setEnergyLevel);
+  const recordDailyVisit = useCompanionStore((state) => state.recordDailyVisit);
+  const dismissWelcomeBack = useCompanionStore((state) => state.dismissWelcomeBack);
 
   const [taskInput, setTaskInput] = useState('');
   const [inputFocused, setInputFocused] = useState(false);
@@ -84,6 +100,7 @@ export default function FocusTabScreen() {
   const [transientMood, setTransientMood] = useState<'petted' | null>(null);
   const [petBubbleText, setPetBubbleText] = useState<string | null>(null);
   const [todaySessionCount, setTodaySessionCount] = useState(0);
+  const [weeklySummary, setWeeklySummary] = useState<WeeklyFocusSummary | null>(null);
   const [pendingTasks, setPendingTasks] = useState<TaskRecord[]>([]);
   const [pickerNotice, setPickerNotice] = useState<string | null>(null);
   const [emptyNudge, setEmptyNudge] = useState<string | null>(null);
@@ -104,16 +121,23 @@ export default function FocusTabScreen() {
   const refreshHomeStats = useCallback(async () => {
     try {
       await initDatabase();
-      const [count, taskResult] = await Promise.all([
+      const [count, summary, taskResult] = await Promise.all([
         getTodayFocusSessionCount(),
+        getWeeklyFocusSummary(),
         listTasks({ runRollover: true }),
       ]);
       setTodaySessionCount(count);
+      setWeeklySummary(summary);
       setPendingTasks(taskResult.tasks.filter((item) => item.status === 'pending'));
+      void syncDeskBuddyWidget();
     } catch {
       // Keep current counts if SQLite is briefly unavailable.
     }
   }, []);
+
+  useEffect(() => {
+    recordDailyVisit();
+  }, [recordDailyVisit]);
 
   useEffect(() => {
     return () => {
@@ -245,6 +269,7 @@ export default function FocusTabScreen() {
   const handleStartQuietReset = () => {
     Keyboard.dismiss();
     setEmptyNudge(null);
+    dismissWelcomeBack();
     triggerSuccessHaptic();
     router.push({
       pathname: '/session',
@@ -253,6 +278,11 @@ export default function FocusTabScreen() {
         duration: '5',
       },
     });
+  };
+
+  const handleDismissWelcomeBack = () => {
+    triggerSelectionHaptic();
+    dismissWelcomeBack();
   };
 
   const handleStartFocusing = () => {
@@ -310,12 +340,15 @@ export default function FocusTabScreen() {
 
   const isQuickWinActive =
     taskInput.trim().toLowerCase() === suggestedQuickWin.toLowerCase();
+  const todayKey = getLocalDateKey();
+  const showWelcomeBack =
+    welcomeBackDaysAway >= 3 && welcomeBackDismissedDate !== todayKey;
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={[styles.headerBar, { paddingHorizontal: horizontalPadding }]}>
           <View style={styles.headerInner}>
@@ -363,6 +396,46 @@ export default function FocusTabScreen() {
           ]}
         >
           <View style={styles.contentColumn}>
+            {showWelcomeBack ? (
+              <View style={styles.welcomeBackCard}>
+                <Text style={styles.welcomeBackTitle}>
+                  Welcome back. Glad you&apos;re here, no catching up needed.
+                </Text>
+                <Text style={styles.welcomeBackBody}>
+                  {mascotName} kept your spot warm at the desk. Start tiny whenever you feel
+                  ready.
+                </Text>
+                <View style={styles.welcomeBackActions}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Start 5 minute reset"
+                    onPress={handleStartQuietReset}
+                    style={({ pressed }) => [
+                      styles.welcomeBackPrimary,
+                      pressed ? styles.primaryButtonPressed : null,
+                    ]}
+                  >
+                    <Text style={styles.welcomeBackPrimaryText} maxFontSizeMultiplier={1.25}>
+                      Start 5-min reset
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Dismiss welcome back card"
+                    onPress={handleDismissWelcomeBack}
+                    style={({ pressed }) => [
+                      styles.welcomeBackDismiss,
+                      pressed ? styles.pillPressed : null,
+                    ]}
+                  >
+                    <Text style={styles.welcomeBackDismissText} maxFontSizeMultiplier={1.25}>
+                      Dismiss
+                    </Text>
+                  </Pressable>
+                </View>
+              </View>
+            ) : null}
+
             <View
               accessibilityRole="radiogroup"
               accessibilityLabel="Current energy level"
@@ -561,41 +634,105 @@ export default function FocusTabScreen() {
                 })}
               </View>
             </View>
+
+            <View style={styles.primaryActionsBlock}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Start focusing for ${selectedDuration} minutes`}
+                onPress={handleStartFocusing}
+                style={({ pressed }) => [
+                  styles.primaryButton,
+                  pressed ? styles.primaryButtonPressed : null,
+                ]}
+              >
+                <Text style={typography.button} maxFontSizeMultiplier={1.35}>
+                  Start focusing
+                </Text>
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Break task into tiny steps"
+                onPress={handleBreakIntoSteps}
+                style={({ pressed }) => [
+                  styles.secondaryLinkButton,
+                  pressed ? styles.pillPressed : null,
+                ]}
+              >
+                <ListTree size={16} color={colors.sageCta} strokeWidth={1.9} />
+                <Text style={styles.secondaryLinkText} maxFontSizeMultiplier={1.3}>
+                  Break it into tiny steps
+                </Text>
+              </Pressable>
+            </View>
+
+            <View style={styles.rhythmCard}>
+              <View style={styles.rhythmHeaderRow}>
+                <Text style={styles.rhythmTitle}>This Week&apos;s Rhythm</Text>
+                {weeklySummary && weeklySummary.completedSessions > 0 ? (
+                  <Text style={styles.rhythmMeta}>
+                    {weeklySummary.totalMinutes}m · {weeklySummary.completedSessions}{' '}
+                    {weeklySummary.completedSessions === 1 ? 'session' : 'sessions'}
+                  </Text>
+                ) : null}
+              </View>
+
+              {weeklySummary && weeklySummary.completedSessions > 0 ? (
+                <Text style={styles.rhythmSubtitle}>
+                  Showed up {weeklySummary.activeDays}{' '}
+                  {weeklySummary.activeDays === 1 ? 'day' : 'days'} this week
+                </Text>
+              ) : (
+                <Text style={styles.rhythmSubtitle}>
+                  Your first 5-minute session starts this week&apos;s rhythm.
+                </Text>
+              )}
+
+              <View
+                accessible
+                accessibilityLabel={
+                  weeklySummary && weeklySummary.completedSessions > 0
+                    ? `Showed up ${weeklySummary.activeDays} out of 7 days this week`
+                    : 'Zero sessions logged this week so far'
+                }
+                style={styles.rhythmDotsRow}
+              >
+                {(
+                  weeklySummary?.dayStates ?? [
+                    { dateKey: 'd1', label: 'M', state: 'rest' as const, isToday: false },
+                    { dateKey: 'd2', label: 'T', state: 'rest' as const, isToday: false },
+                    { dateKey: 'd3', label: 'W', state: 'rest' as const, isToday: false },
+                    { dateKey: 'd4', label: 'T', state: 'rest' as const, isToday: false },
+                    { dateKey: 'd5', label: 'F', state: 'rest' as const, isToday: false },
+                    { dateKey: 'd6', label: 'S', state: 'rest' as const, isToday: false },
+                    { dateKey: 'd7', label: 'S', state: 'rest' as const, isToday: true },
+                  ]
+                ).map((day) => (
+                  <View key={day.dateKey} style={styles.rhythmDayColumn}>
+                    <View
+                      style={[
+                        styles.rhythmDot,
+                        day.state === 'active'
+                          ? styles.rhythmDotActive
+                          : styles.rhythmDotRest,
+                        day.isToday ? styles.rhythmDotTodayRing : null,
+                      ]}
+                    />
+                    <Text
+                      style={[
+                        styles.rhythmDayLabel,
+                        day.isToday ? styles.rhythmDayLabelToday : null,
+                      ]}
+                      maxFontSizeMultiplier={1.2}
+                    >
+                      {day.label}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </View>
           </View>
         </ScrollView>
-
-        <View style={[styles.footer, { paddingHorizontal: horizontalPadding }]}>
-          <View style={styles.footerInner}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Start focusing for ${selectedDuration} minutes`}
-              onPress={handleStartFocusing}
-              style={({ pressed }) => [
-                styles.primaryButton,
-                pressed ? styles.primaryButtonPressed : null,
-              ]}
-            >
-              <Text style={typography.button} maxFontSizeMultiplier={1.35}>
-                Start focusing
-              </Text>
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Break task into tiny steps"
-              onPress={handleBreakIntoSteps}
-              style={({ pressed }) => [
-                styles.secondaryLinkButton,
-                pressed ? styles.pillPressed : null,
-              ]}
-            >
-              <ListTree size={16} color={colors.sageCta} strokeWidth={1.9} />
-              <Text style={styles.secondaryLinkText} maxFontSizeMultiplier={1.3}>
-                Break it into tiny steps
-              </Text>
-            </Pressable>
-          </View>
-        </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -674,14 +811,69 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     alignItems: 'center',
-    justifyContent: 'center',
     paddingTop: spacing.xs + 2,
-    paddingBottom: spacing.md,
+    paddingBottom: spacing.xl,
   },
   contentColumn: {
     width: '100%',
     maxWidth: layout.maxContentWidth,
     gap: spacing.md,
+  },
+  welcomeBackCard: {
+    backgroundColor: colors.surfacePaper,
+    borderColor: colors.sageAccent,
+    borderWidth: 1.5,
+    borderRadius: radii.card,
+    borderCurve: 'continuous',
+    padding: spacing.base,
+    gap: spacing.sm,
+  },
+  welcomeBackTitle: {
+    ...typography.cardTitle,
+    fontSize: 16,
+    lineHeight: 22,
+    color: colors.textEspresso,
+  },
+  welcomeBackBody: {
+    ...typography.caption,
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.textCocoa,
+  },
+  welcomeBackActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingTop: 2,
+  },
+  welcomeBackPrimary: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: radii.pill,
+    backgroundColor: colors.sageCta,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.base,
+  },
+  welcomeBackPrimaryText: {
+    ...typography.button,
+    fontSize: 14,
+    color: colors.textOnSage,
+  },
+  welcomeBackDismiss: {
+    minHeight: 44,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfaceSand,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.base,
+  },
+  welcomeBackDismissText: {
+    ...typography.caption,
+    fontSize: 14,
+    color: colors.textEspresso,
   },
   energyRow: {
     flexDirection: 'row',
@@ -805,6 +997,79 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.base,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  primaryActionsBlock: {
+    gap: spacing.xs,
+    paddingTop: spacing.xs,
+  },
+  rhythmCard: {
+    backgroundColor: colors.surfacePaper,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    borderRadius: radii.card,
+    borderCurve: 'continuous',
+    padding: spacing.base,
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  rhythmHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  rhythmTitle: {
+    ...typography.cardTitle,
+    fontSize: 15,
+    lineHeight: 20,
+    color: colors.textEspresso,
+  },
+  rhythmMeta: {
+    ...typography.caption,
+    color: colors.sageCta,
+    fontVariant: ['tabular-nums'],
+  },
+  rhythmSubtitle: {
+    ...typography.caption,
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.textCocoa,
+  },
+  rhythmDotsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: spacing.xs,
+  },
+  rhythmDayColumn: {
+    alignItems: 'center',
+    gap: 5,
+    flex: 1,
+  },
+  rhythmDot: {
+    width: 24,
+    height: 24,
+    borderRadius: radii.pill,
+  },
+  rhythmDotActive: {
+    backgroundColor: colors.sageCta,
+  },
+  rhythmDotRest: {
+    backgroundColor: colors.surfaceSand,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+  },
+  rhythmDotTodayRing: {
+    borderColor: colors.sageCta,
+    borderWidth: 2,
+  },
+  rhythmDayLabel: {
+    ...typography.caption,
+    fontSize: 12,
+    color: colors.textCocoa,
+  },
+  rhythmDayLabelToday: {
+    color: colors.textEspresso,
   },
   resetActionText: {
     ...typography.caption,

@@ -8,13 +8,14 @@ import {
   PlusJakartaSans_600SemiBold,
 } from '@expo-google-fonts/plus-jakarta-sans';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { initDatabase } from '@/db/schema';
+import { subscribeWidgetInteractionDeepLinks } from '@/services/widgetSync';
 import { useCompanionStore } from '@/store/useCompanionStore';
 import { colors } from '@/theme/tokens';
 
@@ -43,6 +44,20 @@ export default function RootLayout() {
   useEffect(() => {
     if (!isReady) return;
     SplashScreen.hideAsync().catch(() => {});
+  }, [isReady]);
+
+  useEffect(() => {
+    if (!isReady) return;
+    return subscribeWidgetInteractionDeepLinks((minutes) => {
+      if (!useCompanionStore.getState().hasCompletedOnboarding) {
+        return;
+      }
+      const safeMinutes = Math.max(1, Math.min(120, Math.round(minutes || 5)));
+      router.push({
+        pathname: '/session',
+        params: { minutes: String(safeMinutes) },
+      });
+    });
   }, [isReady]);
 
   // Hold native splash screen until fonts and persisted onboarding status hydrate so returning users never flicker.

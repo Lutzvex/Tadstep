@@ -51,6 +51,7 @@ import {
   SOUNDSCAPE_OPTIONS,
   stopSoundscape,
 } from '@/services/soundscapes';
+import { syncDeskBuddyWidget } from '@/services/widgetSync';
 import { type SoundscapeId, useCompanionStore } from '@/store/useCompanionStore';
 import { colors, layout, radii, shadows, spacing, typography } from '@/theme/tokens';
 import {
@@ -93,14 +94,19 @@ export default function ActiveSessionScreen() {
   const isProEntitlement = useIsPro();
   const params = useLocalSearchParams<{
     task?: string;
+    taskTitle?: string;
+    taskId?: string;
     step?: string;
+    stepText?: string;
     duration?: string;
+    minutes?: string;
   }>();
 
-  const initialMinutes = parseDurationMinutes(readParam(params.duration));
+  const rawDurationParam = readParam(params.minutes).trim() || readParam(params.duration).trim();
+  const initialMinutes = parseDurationMinutes(rawDurationParam);
   const initialDurationMs = initialMinutes * 60 * 1000;
-  const rawTask = readParam(params.task).trim();
-  const rawStep = readParam(params.step).trim();
+  const rawTask = (readParam(params.task) || readParam(params.taskTitle)).trim();
+  const rawStep = (readParam(params.step) || readParam(params.stepText)).trim();
 
   const mascotId = useCompanionStore((state) => state.mascotId);
   const mascotName = useCompanionStore((state) => state.mascotName);
@@ -260,6 +266,8 @@ export default function ActiveSessionScreen() {
     } catch (error) {
       console.warn('Could not persist focus session to SQLite:', error);
     }
+
+    void syncDeskBuddyWidget();
 
     router.replace({
       pathname: '/(tabs)/room',

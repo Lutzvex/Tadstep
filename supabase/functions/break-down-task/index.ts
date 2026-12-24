@@ -170,7 +170,7 @@ Deno.serve(async (req: Request) => {
   const mascotName =
     typeof body.mascotName === 'string' && body.mascotName.trim().length > 0
       ? stripDashes(body.mascotName).slice(0, 32)
-      : 'Jack';
+      : 'Hazel';
 
   const geminiApiKey = Deno.env.get('GEMINI_API_KEY');
   if (!geminiApiKey) {

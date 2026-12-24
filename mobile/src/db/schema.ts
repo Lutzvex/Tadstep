@@ -47,6 +47,22 @@ export interface CachedTaskBreakdown {
   lastUsedAt: string;
 }
 
+export type WeeklyDayState = 'active' | 'rest';
+
+export interface WeeklyRhythmDay {
+  dateKey: string;
+  label: string;
+  state: WeeklyDayState;
+  isToday: boolean;
+}
+
+export interface WeeklyFocusSummary {
+  totalMinutes: number;
+  completedSessions: number;
+  activeDays: number;
+  dayStates: WeeklyRhythmDay[];
+}
+
 interface FocusSessionRow {
   id: string;
   task_title: string;
@@ -250,6 +266,80 @@ export async function getTodayFocusSessionCount(referenceDate = new Date()): Pro
     [startOfDay.toISOString(), endOfDay.toISOString()]
   );
   return row?.session_count ?? 0;
+}
+
+const WEEKDAY_SHORT_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'] as const;
+
+function toLocalDateKey(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export async function getWeeklyFocusSummary(
+  referenceDate = new Date()
+): Promise<WeeklyFocusSummary> {
+  const todayStart = new Date(
+    referenceDate.getFullYear(),
+    referenceDate.getMonth(),
+    referenceDate.getDate(),
+    0,
+    0,
+    0,
+    0
+  );
+  const windowStart = new Date(todayStart);
+  windowStart.setDate(todayStart.getDate() - 6);
+  const tomorrowStart = new Date(todayStart);
+  tomorrowStart.setDate(todayStart.getDate() + 1);
+
+  const db = await getDatabase();
+  const rows = await db.getAllAsync<{
+    actual_minutes: number;
+    completed_at: string;
+  }>(
+    `SELECT actual_minutes, completed_at
+     FROM focus_sessions
+     WHERE completed_at >= ?
+       AND completed_at < ?;`,
+    [windowStart.toISOString(), tomorrowStart.toISOString()]
+  );
+
+  let totalMinutes = 0;
+  const activeDateKeys = new Set<string>();
+
+  for (const row of rows) {
+    totalMinutes += Math.max(0, Math.round(row.actual_minutes || 0));
+    const parsedDate = new Date(row.completed_at);
+    if (Number.isFinite(parsedDate.getTime())) {
+      activeDateKeys.add(toLocalDateKey(parsedDate));
+    }
+  }
+
+  const todayKey = toLocalDateKey(todayStart);
+  const dayStates: WeeklyRhythmDay[] = [];
+
+  for (let offset = 6; offset >= 0; offset -= 1) {
+    const dayDate = new Date(todayStart);
+    dayDate.setDate(todayStart.getDate() - offset);
+    const dateKey = toLocalDateKey(dayDate);
+    dayStates.push({
+      dateKey,
+      label: WEEKDAY_SHORT_LABELS[dayDate.getDay()],
+      state: activeDateKeys.has(dateKey) ? 'active' : 'rest',
+      isToday: dateKey === todayKey,
+    });
+  }
+
+  const activeDays = dayStates.filter((day) => day.state === 'active').length;
+
+  return {
+    totalMinutes,
+    completedSessions: rows.length,
+    activeDays,
+    dayStates,
+  };
 }
 
 export async function getCachedTaskBreakdown(

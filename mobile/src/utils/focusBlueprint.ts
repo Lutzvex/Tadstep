@@ -86,7 +86,7 @@ export function buildFocusBlueprint(
   answers: QuizAnswers,
   mascotName: string
 ): FocusArchetype {
-  const safeName = mascotName.trim() || 'Jack';
+  const safeName = mascotName.trim() || 'Hazel';
   const recommendedMinutes = answers.focusSweetSpot;
   const recommendedEnergy = resolveRecommendedEnergy(
     answers.energyRhythm,

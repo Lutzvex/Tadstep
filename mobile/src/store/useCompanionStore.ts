@@ -28,11 +28,27 @@ export interface AuthUser {
 }
 
 export const DEFAULT_MASCOT_NAMES: Record<MascotId, string> = {
-  squirrel: 'Jack',
+  squirrel: 'Hazel',
   capybara: 'Bara',
 };
 
-const KNOWN_DEFAULT_NAMES = new Set(['Jack', 'Bara', 'Pip', 'Mochi']);
+const KNOWN_DEFAULT_NAMES = new Set(['Hazel', 'Jack', 'Bara', 'Pip', 'Mochi']);
+
+export function getLocalDateKey(date = new Date()): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function parseUtcDayMs(dateKey: string): number | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateKey);
+  if (!match) return null;
+  const year = Number.parseInt(match[1], 10);
+  const month = Number.parseInt(match[2], 10);
+  const day = Number.parseInt(match[3], 10);
+  return Date.UTC(year, month - 1, day);
+}
 
 export function calculateSessionAcorns(actualMinutes: number): number {
   const safeMinutes = Math.max(0, Math.floor(actualMinutes));
@@ -66,6 +82,10 @@ export interface CompanionPersistedState {
   dailyReminderEnabled: boolean;
   dailyReminderTime: DailyReminderTime;
   trialReminderEnabled: boolean;
+  trialStartedAt: string | null;
+  lastActiveDate: string | null;
+  welcomeBackDaysAway: number;
+  welcomeBackDismissedDate: string | null;
 }
 
 export interface CompanionStore extends CompanionPersistedState {
@@ -87,6 +107,10 @@ export interface CompanionStore extends CompanionPersistedState {
   setDailyReminderEnabled: (enabled: boolean) => void;
   setDailyReminderTime: (time: DailyReminderTime) => void;
   setTrialReminderEnabled: (enabled: boolean) => void;
+  setTrialStartedAt: (iso: string | null) => void;
+  markTrialStartedIfUnset: () => string;
+  recordDailyVisit: () => void;
+  dismissWelcomeBack: () => void;
   saveQuizBlueprint: (answers: QuizAnswers, archetype: FocusArchetype) => void;
   applyBlueprintDefaults: (archetype: FocusArchetype) => void;
   recordFocusProgress: (focusedMinutes: number, bonusAcorns?: number) => number;
@@ -155,6 +179,10 @@ const initialPersistedState: CompanionPersistedState = {
   dailyReminderEnabled: false,
   dailyReminderTime: '09:00',
   trialReminderEnabled: true,
+  trialStartedAt: null,
+  lastActiveDate: null,
+  welcomeBackDaysAway: 0,
+  welcomeBackDismissedDate: null,
 };
 
 export const useCompanionStore = create<CompanionStore>()(
@@ -222,6 +250,47 @@ export const useCompanionStore = create<CompanionStore>()(
       setDailyReminderTime: (dailyReminderTime) => set({ dailyReminderTime }),
 
       setTrialReminderEnabled: (trialReminderEnabled) => set({ trialReminderEnabled }),
+
+      setTrialStartedAt: (trialStartedAt) => set({ trialStartedAt }),
+
+      markTrialStartedIfUnset: () => {
+        const existing = get().trialStartedAt;
+        if (existing) return existing;
+        const nowIso = new Date().toISOString();
+        set({ trialStartedAt: nowIso });
+        return nowIso;
+      },
+
+      // Idempotent daily visit tracker: preserves welcomeBackDaysAway across same-day re-renders.
+      recordDailyVisit: () => {
+        const today = getLocalDateKey();
+        const { lastActiveDate } = get();
+        if (lastActiveDate === today) {
+          return;
+        }
+        if (!lastActiveDate) {
+          set({ lastActiveDate: today, welcomeBackDaysAway: 0 });
+          return;
+        }
+
+        const todayMs = parseUtcDayMs(today);
+        const lastMs = parseUtcDayMs(lastActiveDate);
+        const daysElapsed =
+          todayMs !== null && lastMs !== null
+            ? Math.max(0, Math.round((todayMs - lastMs) / 86_400_000))
+            : 0;
+
+        set({
+          lastActiveDate: today,
+          welcomeBackDaysAway: daysElapsed >= 3 ? daysElapsed : 0,
+        });
+      },
+
+      dismissWelcomeBack: () =>
+        set({
+          welcomeBackDismissedDate: getLocalDateKey(),
+          welcomeBackDaysAway: 0,
+        }),
 
       saveQuizBlueprint: (quizAnswers, focusArchetype) =>
         set({ quizAnswers, focusArchetype }),
@@ -306,7 +375,7 @@ export const useCompanionStore = create<CompanionStore>()(
     }),
     {
       name: 'tadstep-companion-store',
-      version: 6,
+      version: 7,
       storage: createJSONStorage(() => companionStorage),
       migrate: (persistedState): CompanionPersistedState => {
         const previous = (persistedState ?? {}) as Partial<CompanionPersistedState> & {
@@ -334,9 +403,18 @@ export const useCompanionStore = create<CompanionStore>()(
                 ...(trimmedFullName ? { fullName: trimmedFullName } : {}),
               }
             : null;
+        const resolvedMascotId: MascotId = previous.mascotId ?? 'squirrel';
+        const rawMascotName = previous.mascotName?.trim() ?? '';
+        const migratedMascotName =
+          resolvedMascotId === 'squirrel' && (rawMascotName === '' || rawMascotName === 'Jack')
+            ? 'Hazel'
+            : rawMascotName || DEFAULT_MASCOT_NAMES[resolvedMascotId];
+
         return {
           ...initialPersistedState,
           ...previous,
+          mascotId: resolvedMascotId,
+          mascotName: migratedMascotName,
           energyLevel: previous.energyLevel ?? 'medium',
           dailyGoal: previous.dailyGoal ?? 3,
           selectedSoundscape: previous.selectedSoundscape ?? 'none',
@@ -350,6 +428,13 @@ export const useCompanionStore = create<CompanionStore>()(
           dailyReminderEnabled: previous.dailyReminderEnabled ?? false,
           dailyReminderTime: previous.dailyReminderTime ?? '09:00',
           trialReminderEnabled: previous.trialReminderEnabled ?? true,
+          trialStartedAt: previous.trialStartedAt ?? null,
+          lastActiveDate: previous.lastActiveDate ?? null,
+          welcomeBackDaysAway:
+            typeof previous.welcomeBackDaysAway === 'number'
+              ? previous.welcomeBackDaysAway
+              : 0,
+          welcomeBackDismissedDate: previous.welcomeBackDismissedDate ?? null,
         };
       },
       partialize: (state): CompanionPersistedState => ({
@@ -374,6 +459,10 @@ export const useCompanionStore = create<CompanionStore>()(
         dailyReminderEnabled: state.dailyReminderEnabled,
         dailyReminderTime: state.dailyReminderTime,
         trialReminderEnabled: state.trialReminderEnabled,
+        trialStartedAt: state.trialStartedAt,
+        lastActiveDate: state.lastActiveDate,
+        welcomeBackDaysAway: state.welcomeBackDaysAway,
+        welcomeBackDismissedDate: state.welcomeBackDismissedDate,
       }),
       onRehydrateStorage: () => (rehydratedState, error) => {
         if (error) {

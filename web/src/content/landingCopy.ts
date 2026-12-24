@@ -91,22 +91,22 @@ export const landingCopy = {
         id: "squirrel",
         imageSrc: "/images/mascot-squirrel.jpeg",
         imageAlt:
-          "Focused Squirrel with round glasses typing on a sage laptop at a mini wooden desk",
+          "Hazel the Focused Squirrel with round glasses typing on a sage laptop at a mini wooden desk",
         title: "Focused Squirrel",
         badge: "Playful & relatable",
         description:
-          "The only squirrel that won’t distract you. Collects acorns with you for every 2-minute step.",
+          "Meet Hazel, the only squirrel that won’t distract you. Collects acorns with you for every 2-minute step.",
         buttonLabel: "Vote Squirrel",
       },
       {
         id: "capybara",
         imageSrc: "/images/mascot-capybara.jpeg",
         imageAlt:
-          "Chill Capybara with round glasses sipping warm tea beside a sage laptop at a mini wooden desk",
+          "Bara the Chill Capybara with round glasses sipping warm tea beside a sage laptop at a mini wooden desk",
         title: "Chill Capybara",
         badge: "Calm & grounding",
         description:
-          "Unbothered calm energy for noisy brains. Sips tea beside you while you work.",
+          "Meet Bara, unbothered calm energy for noisy brains. Sips tea beside you while you work.",
         buttonLabel: "Vote Capybara",
       },
     ] satisfies readonly MascotOption[],

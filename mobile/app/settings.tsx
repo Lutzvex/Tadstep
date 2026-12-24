@@ -1,6 +1,7 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import {
+  Bell,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -13,9 +14,10 @@ import {
   Trash2,
   X,
 } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   Keyboard,
   KeyboardAvoidingView,
   Linking,
@@ -32,6 +34,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { MascotWidgetPreviewCard } from '@/components/MascotWidgetPreviewCard';
 import { SignUpFlow } from '@/components/SignUpFlow';
 import { TadstepLogo } from '@/components/TadstepLogo';
 import { clearAllLocalData } from '@/db/schema';
@@ -41,11 +44,22 @@ import {
   signOutUser,
 } from '@/services/auth';
 import {
+  getNotificationPermissionStatus,
+  type NotificationPermissionState,
+  requestGentleNotificationPermission,
+  syncScheduledReminders,
+} from '@/services/notifications';
+import {
   presentProPaywall,
   restoreProPurchases,
   useProStatus,
 } from '@/services/purchases';
 import { isProSoundscape, SOUNDSCAPE_OPTIONS } from '@/services/soundscapes';
+import {
+  resolveCurrentWidgetMood,
+  syncDeskBuddyWidget,
+  type WidgetMascotMood,
+} from '@/services/widgetSync';
 import {
   type DailyReminderTime,
   DEFAULT_MASCOT_NAMES,
@@ -124,6 +138,7 @@ export default function SettingsScreen() {
   const dailyReminderEnabled = useCompanionStore((state) => state.dailyReminderEnabled);
   const dailyReminderTime = useCompanionStore((state) => state.dailyReminderTime);
   const trialReminderEnabled = useCompanionStore((state) => state.trialReminderEnabled);
+  const trialStartedAt = useCompanionStore((state) => state.trialStartedAt);
 
   const setMascot = useCompanionStore((state) => state.setMascot);
   const setMascotName = useCompanionStore((state) => state.setMascotName);
@@ -144,12 +159,21 @@ export default function SettingsScreen() {
   const setTrialReminderEnabled = useCompanionStore(
     (state) => state.setTrialReminderEnabled
   );
+  const markTrialStartedIfUnset = useCompanionStore(
+    (state) => state.markTrialStartedIfUnset
+  );
   const reopenQuiz = useCompanionStore((state) => state.reopenQuiz);
   const resetAllState = useCompanionStore((state) => state.resetAllState);
 
   const [nicknameDraft, setNicknameDraft] = useState(mascotName);
   const [accountNotice, setAccountNotice] = useState<string | null>(null);
   const [subscriptionNotice, setSubscriptionNotice] = useState<string | null>(null);
+  const [reminderNotice, setReminderNotice] = useState<string | null>(null);
+  const [reminderDenied, setReminderDenied] = useState(false);
+  const [notificationPermission, setNotificationPermission] =
+    useState<NotificationPermissionState>('undetermined');
+  const [widgetModalOpen, setWidgetModalOpen] = useState(false);
+  const [widgetMood, setWidgetMood] = useState<WidgetMascotMood>('ready');
   const [supportNotice, setSupportNotice] = useState<string | null>(null);
   const [unlockedProLocally, setUnlockedProLocally] = useState(false);
   const [billingBusy, setBillingBusy] = useState(false);
@@ -176,6 +200,140 @@ export default function SettingsScreen() {
   const horizontalPadding =
     width >= layout.tabletBreakpoint ? layout.tabletGutter : layout.screenGutter;
 
+  useEffect(() => {
+    let active = true;
+    const refreshPermission = () => {
+      getNotificationPermissionStatus()
+        .then((status) => {
+          if (!active) return;
+          setNotificationPermission(status);
+          if (status === 'granted') {
+            setReminderDenied(false);
+          }
+        })
+        .catch(() => {});
+    };
+
+    refreshPermission();
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        refreshPermission();
+      }
+    });
+
+    return () => {
+      active = false;
+      sub.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!widgetModalOpen) return;
+    let active = true;
+    resolveCurrentWidgetMood()
+      .then((nextMood) => {
+        if (active) setWidgetMood(nextMood);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [widgetModalOpen]);
+
+  const handleOpenDeviceSettings = async () => {
+    triggerSelectionHaptic();
+    try {
+      await Linking.openSettings();
+    } catch {
+      setReminderNotice(
+        'Open your device Settings app and enable notifications for Tadstep.'
+      );
+    }
+  };
+
+  const applyReminderChange = async (next: {
+    dailyEnabled: boolean;
+    dailyTime: DailyReminderTime;
+    trialEnabled: boolean;
+    companionName?: string;
+    nextTrialStartedAt?: string | null;
+  }) => {
+    setReminderNotice(null);
+
+    const needsPermission = next.dailyEnabled || next.trialEnabled;
+    if (needsPermission) {
+      let permission = await getNotificationPermissionStatus();
+      if (permission !== 'granted') {
+        permission = await requestGentleNotificationPermission();
+      }
+      setNotificationPermission(permission);
+
+      if (permission !== 'granted') {
+        setReminderDenied(true);
+        setReminderNotice(
+          'Notifications are currently turned off in device settings. Open Settings to enable gentle reminders.'
+        );
+        return false;
+      }
+      setReminderDenied(false);
+    }
+
+    setDailyReminderEnabled(next.dailyEnabled);
+    setDailyReminderTime(next.dailyTime);
+    setTrialReminderEnabled(next.trialEnabled);
+
+    await syncScheduledReminders({
+      dailyEnabled: next.dailyEnabled,
+      dailyTime: next.dailyTime,
+      trialEnabled: next.trialEnabled,
+      companionName: next.companionName ?? mascotName,
+      trialStartedAt:
+        next.nextTrialStartedAt !== undefined ? next.nextTrialStartedAt : trialStartedAt,
+    });
+
+    return true;
+  };
+
+  const handleToggleDailyReminder = async (nextEnabled: boolean) => {
+    triggerSelectionHaptic();
+    const applied = await applyReminderChange({
+      dailyEnabled: nextEnabled,
+      dailyTime: dailyReminderTime,
+      trialEnabled: trialReminderEnabled,
+    });
+    if (applied && nextEnabled) {
+      setReminderNotice(`Gentle daily check-in scheduled for ${dailyReminderTime}.`);
+    }
+  };
+
+  const handleSelectReminderTime = async (nextTime: DailyReminderTime) => {
+    triggerSelectionHaptic();
+    const applied = await applyReminderChange({
+      dailyEnabled: true,
+      dailyTime: nextTime,
+      trialEnabled: trialReminderEnabled,
+    });
+    if (applied) {
+      setReminderNotice(`Gentle daily check-in scheduled for ${nextTime}.`);
+    }
+  };
+
+  const handleToggleTrialReminder = async (nextEnabled: boolean) => {
+    triggerSelectionHaptic();
+    const applied = await applyReminderChange({
+      dailyEnabled: dailyReminderEnabled,
+      dailyTime: dailyReminderTime,
+      trialEnabled: nextEnabled,
+    });
+    if (applied && nextEnabled) {
+      setReminderNotice(
+        trialStartedAt
+          ? 'Day-12 trial heads-up is scheduled on this device.'
+          : 'Day-12 trial heads-up will schedule automatically if you start a trial.'
+      );
+    }
+  };
+
   const handleBack = () => {
     triggerSelectionHaptic();
     if (router.canGoBack()) {
@@ -191,6 +349,16 @@ export default function SettingsScreen() {
     const updatedName = useCompanionStore.getState().mascotName;
     setNicknameDraft(updatedName);
     setAccountNotice(`Switched coworker to ${updatedName}. Your Acorns and history stay intact.`);
+    void syncDeskBuddyWidget();
+    if ((dailyReminderEnabled || trialReminderEnabled) && notificationPermission === 'granted') {
+      syncScheduledReminders({
+        dailyEnabled: dailyReminderEnabled,
+        dailyTime: dailyReminderTime,
+        trialEnabled: trialReminderEnabled,
+        companionName: updatedName,
+        trialStartedAt,
+      }).catch(() => {});
+    }
   };
 
   const handleSaveNickname = () => {
@@ -201,6 +369,16 @@ export default function SettingsScreen() {
     setNicknameDraft(finalName);
     triggerSelectionHaptic();
     setAccountNotice(`Coworker nickname updated to ${finalName}.`);
+    void syncDeskBuddyWidget();
+    if ((dailyReminderEnabled || trialReminderEnabled) && notificationPermission === 'granted') {
+      syncScheduledReminders({
+        dailyEnabled: dailyReminderEnabled,
+        dailyTime: dailyReminderTime,
+        trialEnabled: trialReminderEnabled,
+        companionName: finalName,
+        trialStartedAt,
+      }).catch(() => {});
+    }
   };
 
   const handleSignOut = async () => {
@@ -284,7 +462,17 @@ export default function SettingsScreen() {
     if (outcome === 'purchased' || outcome === 'restored') {
       triggerSuccessHaptic();
       setUnlockedProLocally(true);
+      const startedIso = markTrialStartedIfUnset();
       refreshProStatus().catch(() => {});
+      if (trialReminderEnabled && notificationPermission === 'granted') {
+        syncScheduledReminders({
+          dailyEnabled: dailyReminderEnabled,
+          dailyTime: dailyReminderTime,
+          trialEnabled: trialReminderEnabled,
+          companionName: mascotName,
+          trialStartedAt: startedIso,
+        }).catch(() => {});
+      }
       setSubscriptionNotice('Tadstep Pro is now active on this device.');
       return;
     }
@@ -313,6 +501,7 @@ export default function SettingsScreen() {
     if (result.isPro) {
       triggerSuccessHaptic();
       setUnlockedProLocally(true);
+      markTrialStartedIfUnset();
       refreshProStatus().catch(() => {});
     }
     setSubscriptionNotice(result.message);
@@ -508,7 +697,7 @@ export default function SettingsScreen() {
               <View style={styles.pillRow}>
                 {(
                   [
-                    { id: 'squirrel', label: 'Jack · Squirrel' },
+                    { id: 'squirrel', label: 'Hazel · Squirrel' },
                     { id: 'capybara', label: 'Bara · Capybara' },
                   ] as const
                 ).map((option) => {
@@ -675,8 +864,7 @@ export default function SettingsScreen() {
                 accessibilityLabel="Gentle daily check-in"
                 value={dailyReminderEnabled}
                 onValueChange={(next) => {
-                  triggerSelectionHaptic();
-                  setDailyReminderEnabled(next);
+                  handleToggleDailyReminder(next);
                 }}
                 trackColor={{ false: colors.borderLinen, true: colors.sageCta }}
                 thumbColor={colors.surfacePaper}
@@ -693,11 +881,7 @@ export default function SettingsScreen() {
                     accessibilityLabel={`Daily check-in at ${time}`}
                     accessibilityState={{ checked: isSelected }}
                     onPress={() => {
-                      triggerSelectionHaptic();
-                      setDailyReminderTime(time);
-                      if (!dailyReminderEnabled) {
-                        setDailyReminderEnabled(true);
-                      }
+                      handleSelectReminderTime(time);
                     }}
                     style={({ pressed }) => [
                       styles.timePill,
@@ -732,13 +916,56 @@ export default function SettingsScreen() {
                 accessibilityLabel="Day-12 trial heads-up"
                 value={trialReminderEnabled}
                 onValueChange={(next) => {
-                  triggerSelectionHaptic();
-                  setTrialReminderEnabled(next);
+                  handleToggleTrialReminder(next);
                 }}
                 trackColor={{ false: colors.borderLinen, true: colors.sageCta }}
                 thumbColor={colors.surfacePaper}
               />
             </View>
+
+            {reminderNotice ? (
+              <View accessibilityLiveRegion="polite" style={styles.warmNotice}>
+                <Text style={styles.warmNoticeText}>{reminderNotice}</Text>
+                {reminderDenied ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Open device Settings"
+                    onPress={handleOpenDeviceSettings}
+                    style={({ pressed }) => [
+                      styles.inlineSettingsPill,
+                      pressed ? styles.pressedOpacity : null,
+                    ]}
+                  >
+                    <Text style={styles.inlineSettingsText} maxFontSizeMultiplier={1.25}>
+                      Open device Settings
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            ) : null}
+
+            <View style={styles.divider} />
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Open Widget and Permissions Setup"
+              onPress={() => {
+                triggerSelectionHaptic();
+                setWidgetModalOpen(true);
+              }}
+              style={({ pressed }) => [
+                styles.navRow,
+                pressed ? styles.pressedOpacity : null,
+              ]}
+            >
+              <View style={styles.flexCopy}>
+                <Text style={styles.navRowLabel}>Widget & Permissions Setup</Text>
+                <Text style={typography.caption}>
+                  Check reminder status and view the Home Screen widget guide.
+                </Text>
+              </View>
+              <ChevronRight size={18} color={colors.textCocoa} strokeWidth={1.8} />
+            </Pressable>
           </View>
 
           <View style={styles.sectionCard}>
@@ -1195,6 +1422,128 @@ export default function SettingsScreen() {
       <Modal
         transparent
         animationType="fade"
+        visible={widgetModalOpen}
+        onRequestClose={() => setWidgetModalOpen(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <Pressable
+            accessibilityLabel="Close widget and permissions sheet"
+            onPress={() => setWidgetModalOpen(false)}
+            style={[StyleSheet.absoluteFill, styles.modalBackdrop]}
+          />
+          <View style={styles.modalSheet}>
+            <View style={styles.modalHeader}>
+              <Text style={typography.cardTitle}>Widget & Permissions</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close"
+                hitSlop={layout.hitSlop}
+                onPress={() => setWidgetModalOpen(false)}
+                style={styles.modalCloseButton}
+              >
+                <X size={19} color={colors.textEspresso} strokeWidth={1.85} />
+              </Pressable>
+            </View>
+
+            <ScrollView
+              style={styles.widgetModalScroll}
+              contentContainerStyle={styles.widgetModalContent}
+              showsVerticalScrollIndicator={false}
+            >
+              <View style={styles.permissionStatusCard}>
+                <View style={styles.permissionStatusTop}>
+                  <View style={styles.iconRowLabel}>
+                    <Bell size={16} color={colors.sageCta} strokeWidth={1.9} />
+                    <Text style={styles.rowTitle}>Reminder permission</Text>
+                  </View>
+                  <View
+                    style={[
+                      styles.statusBadge,
+                      notificationPermission === 'granted'
+                        ? styles.statusBadgeGranted
+                        : styles.statusBadgeFree,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.statusBadgeText,
+                        notificationPermission === 'granted'
+                          ? styles.statusBadgeTextLight
+                          : null,
+                      ]}
+                      maxFontSizeMultiplier={1.2}
+                    >
+                      {notificationPermission === 'granted'
+                        ? 'Reminders active'
+                        : notificationPermission === 'denied'
+                          ? 'Off in Settings'
+                          : 'Not set up'}
+                    </Text>
+                  </View>
+                </View>
+
+                {notificationPermission === 'granted' ? (
+                  <Text style={typography.caption}>
+                    Local reminders are allowed on this device. Adjust daily check-in times in
+                    Settings anytime.
+                  </Text>
+                ) : notificationPermission === 'denied' ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Open device Settings"
+                    onPress={handleOpenDeviceSettings}
+                    style={({ pressed }) => [
+                      styles.inlineSettingsPill,
+                      pressed ? styles.pressedOpacity : null,
+                    ]}
+                  >
+                    <Text style={styles.inlineSettingsText} maxFontSizeMultiplier={1.25}>
+                      Open device Settings
+                    </Text>
+                  </Pressable>
+                ) : (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Allow gentle reminders"
+                    onPress={() => handleToggleDailyReminder(true)}
+                    style={({ pressed }) => [
+                      styles.primaryButton,
+                      pressed ? styles.primaryPressed : null,
+                    ]}
+                  >
+                    <Text style={typography.button} maxFontSizeMultiplier={1.25}>
+                      Allow gentle reminders
+                    </Text>
+                  </Pressable>
+                )}
+              </View>
+
+              <MascotWidgetPreviewCard
+                mascotId={mascotId}
+                mascotName={mascotName}
+                mood={widgetMood}
+                defaultExpanded
+              />
+            </ScrollView>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Done"
+              onPress={() => setWidgetModalOpen(false)}
+              style={({ pressed }) => [
+                styles.primaryButton,
+                pressed ? styles.primaryPressed : null,
+              ]}
+            >
+              <Text style={typography.button}>Done</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        transparent
+        animationType="fade"
         visible={legalDoc !== null}
         onRequestClose={() => setLegalDoc(null)}
       >
@@ -1586,12 +1935,18 @@ const styles = StyleSheet.create({
   statusBadgePro: {
     backgroundColor: colors.terracotta,
   },
+  statusBadgeGranted: {
+    backgroundColor: colors.sageCta,
+  },
   statusBadgeText: {
     ...typography.caption,
     color: colors.textEspresso,
   },
   statusBadgeTextPro: {
     color: colors.textOnTerracotta,
+  },
+  statusBadgeTextLight: {
+    color: colors.textOnSage,
   },
   primaryButton: {
     minHeight: 50,
@@ -1699,6 +2054,46 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     color: colors.textEspresso,
+  },
+  inlineSettingsPill: {
+    marginTop: spacing.sm,
+    minHeight: 44,
+    alignSelf: 'flex-start',
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfacePaper,
+    borderColor: colors.sageCta,
+    borderWidth: 1.5,
+    paddingHorizontal: spacing.base,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  inlineSettingsText: {
+    ...typography.caption,
+    fontSize: 14,
+    color: colors.sageCta,
+  },
+  widgetModalScroll: {
+    flexShrink: 1,
+  },
+  widgetModalContent: {
+    gap: spacing.md,
+    paddingBottom: spacing.sm,
+  },
+  permissionStatusCard: {
+    backgroundColor: colors.canvas,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    borderRadius: radii.card,
+    borderCurve: 'continuous',
+    padding: spacing.base,
+    gap: spacing.sm,
+  },
+  permissionStatusTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    flexWrap: 'wrap',
   },
   dangerButton: {
     minHeight: layout.minTouchTarget,

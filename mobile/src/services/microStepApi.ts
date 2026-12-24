@@ -482,6 +482,24 @@ export async function resolveTaskBreakdown(
   }
 
   const defaultMatch = findDefaultTaskBreakdown(cleanTask);
+
+  try {
+    const cached = await getCachedTaskBreakdown(cleanTask);
+    if (cached && cached.steps.length > 0) {
+      return {
+        taskTitle: cleanTask,
+        category: defaultMatch?.category ?? 'work',
+        mascotOpener:
+          defaultMatch?.mascotPrompt ??
+          `Welcome back to this one. ${mascotName} kept your tiny steps ready.`,
+        steps: cached.steps,
+        source: 'cache',
+      };
+    }
+  } catch {
+    // Continue to preset, remote, or fallback if SQLite is temporarily unavailable.
+  }
+
   if (defaultMatch) {
     return {
       taskTitle: cleanTask,
@@ -490,21 +508,6 @@ export async function resolveTaskBreakdown(
       steps: defaultMatch.steps.map((step) => ({ ...step })),
       source: 'default',
     };
-  }
-
-  try {
-    const cached = await getCachedTaskBreakdown(cleanTask);
-    if (cached && cached.steps.length > 0) {
-      return {
-        taskTitle: cleanTask,
-        category: 'work',
-        mascotOpener: `Welcome back to this one. ${mascotName} kept your first tiny step ready.`,
-        steps: cached.steps,
-        source: 'cache',
-      };
-    }
-  } catch {
-    // Continue to remote or fallback if SQLite is temporarily unavailable.
   }
 
   const aiResult = await fetchEdgeBreakdown(cleanTask, mascotId, mascotName);

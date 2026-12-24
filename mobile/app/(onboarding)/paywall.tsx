@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { Bell, CalendarCheck, Check, ShieldCheck } from 'lucide-react-native';
 import { useState } from 'react';
 import {
@@ -62,7 +63,9 @@ export default function OnboardingPaywallScreen() {
 
   const mascotId = useCompanionStore((state) => state.mascotId);
   const mascotName = useCompanionStore((state) => state.mascotName);
-  const completeOnboarding = useCompanionStore((state) => state.completeOnboarding);
+  const markTrialStartedIfUnset = useCompanionStore(
+    (state) => state.markTrialStartedIfUnset
+  );
   const isPro = useIsPro();
 
   const [selectedPlan, setSelectedPlan] = useState<PlanChoice>('annual');
@@ -80,15 +83,16 @@ export default function OnboardingPaywallScreen() {
 
   const handleContinueFree = () => {
     triggerSelectionHaptic();
-    completeOnboarding();
+    router.push('/(onboarding)/setup-permissions');
   };
 
   const handlePrimaryAction = async () => {
     if (isBusy) return;
 
     if (isPro) {
+      markTrialStartedIfUnset();
       triggerSuccessHaptic();
-      completeOnboarding();
+      router.push('/(onboarding)/setup-permissions');
       return;
     }
 
@@ -99,8 +103,9 @@ export default function OnboardingPaywallScreen() {
     setIsBusy(false);
 
     if (outcome === 'purchased' || outcome === 'restored') {
+      markTrialStartedIfUnset();
       triggerSuccessHaptic();
-      completeOnboarding();
+      router.push('/(onboarding)/setup-permissions');
       return;
     }
 
@@ -122,8 +127,9 @@ export default function OnboardingPaywallScreen() {
     setIsBusy(false);
 
     if (result.isPro) {
+      markTrialStartedIfUnset();
       triggerSuccessHaptic();
-      completeOnboarding();
+      router.push('/(onboarding)/setup-permissions');
       return;
     }
 
