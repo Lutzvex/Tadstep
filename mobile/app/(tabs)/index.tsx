@@ -29,6 +29,7 @@ import { AcornIcon } from '@/components/AcornIcon';
 import { HomeCoachMarks } from '@/components/HomeCoachMarks';
 import { MascotStage, type MascotMood } from '@/components/MascotStage';
 import { TadstepLogo } from '@/components/TadstepLogo';
+import { TactileLottie } from '../../components/TactileLottie';
 import {
   getRoutineSummary,
   ROUTINE_PLAYLISTS,
@@ -52,7 +53,7 @@ import {
   getLocalDateKey,
   useCompanionStore,
 } from '@/store/useCompanionStore';
-import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
+import { colors, layout, radii, shadows, spacing, typography } from '@/theme/tokens';
 import { getBondProgress } from '@/utils/companionBond';
 import {
   triggerLightHaptic,
@@ -116,7 +117,7 @@ const PETTING_LINES: readonly string[] = [
 
 export default function FocusTabScreen() {
   const router = useRouter();
-  const { width, height } = useWindowDimensions();
+  const { width } = useWindowDimensions();
   const isFocused = useIsFocused();
   const reducedMotion = useEffectiveReducedMotion();
   const { isPro: isProEntitlement, refresh: refreshProStatus } = useProStatus();
@@ -166,16 +167,18 @@ export default function FocusTabScreen() {
   const [pickerNotice, setPickerNotice] = useState<string | null>(null);
   const [emptyNudge, setEmptyNudge] = useState<string | null>(null);
   const [coachMarksReady, setCoachMarksReady] = useState(false);
+  const [acornCelebrateKey, setAcornCelebrateKey] = useState<number | null>(null);
 
   const petLineIndexRef = useRef(0);
   const quickWinIndexRef = useRef(0);
   const bubbleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rewardTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prevCompletedGoalsRef = useRef<number | null>(null);
 
   const isPro = isProEntitlement || unlockedProLocally;
   const horizontalPadding =
     width >= layout.tabletBreakpoint ? layout.tabletGutter : layout.screenGutter;
-  const mascotSize = height < 860 ? 'sm' : 'md';
+  const mascotSize = width >= layout.tabletBreakpoint ? 'lg' : 'md';
   const showWordmark = width >= 410;
   const suggestedQuickWin = QUICK_WIN_BY_ENERGY[energyLevel];
 
@@ -234,6 +237,20 @@ export default function FocusTabScreen() {
     return () => clearTimeout(timeout);
   }, [reducedMotion, transientMood]);
 
+  const triggerAcornCelebrate = useCallback(() => {
+    setAcornCelebrateKey(Date.now());
+  }, []);
+
+  useEffect(() => {
+    if (acornCelebrateKey === null) return;
+    const timeout = setTimeout(() => {
+      setAcornCelebrateKey((current) =>
+        current === acornCelebrateKey ? null : current
+      );
+    }, 1600);
+    return () => clearTimeout(timeout);
+  }, [acornCelebrateKey]);
+
   const handleSelectDailyEnergy = (level: DailyEnergyLevel) => {
     triggerLightHaptic();
     const { awardedAcorns, awardedBondXp, harmonyBonusAwarded } = setDailyEnergy(level);
@@ -249,6 +266,8 @@ export default function FocusTabScreen() {
     setEmptyNudge(null);
 
     if (harmonyBonusAwarded) {
+      prevCompletedGoalsRef.current = 3;
+      triggerAcornCelebrate();
       setEnergyRewardNotice(
         '3/3 Tiny Goals complete! Daily Harmony Bonus: +10 Acorns · +15 Bond XP.'
       );
@@ -260,6 +279,7 @@ export default function FocusTabScreen() {
     }
 
     if (awardedAcorns > 0) {
+      triggerAcornCelebrate();
       setEnergyRewardNotice(
         `+${awardedAcorns} Acorns · +${awardedBondXp} Bond XP for checking in today.`
       );
@@ -508,10 +528,33 @@ export default function FocusTabScreen() {
     Number(todayGoals.checkedIn) +
     Number(todayGoals.warmedUpOrRoutine) +
     Number(todayGoals.focused);
+
+  useEffect(() => {
+    if (
+      prevCompletedGoalsRef.current !== null &&
+      prevCompletedGoalsRef.current < 3 &&
+      completedTinyGoals === 3
+    ) {
+      triggerAcornCelebrate();
+    }
+    prevCompletedGoalsRef.current = completedTinyGoals;
+  }, [completedTinyGoals, triggerAcornCelebrate]);
+
   const showCoachMarks = shouldShowCoachMarks && coachMarksReady;
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+      {acornCelebrateKey !== null ? (
+        <View pointerEvents="none" style={styles.acornCelebrateOverlay}>
+          <TactileLottie
+            key={acornCelebrateKey}
+            preset="acorn-celebrate"
+            size={168}
+            hideWhenReducedMotion
+            onFinish={() => setAcornCelebrateKey(null)}
+          />
+        </View>
+      ) : null}
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -645,86 +688,260 @@ export default function FocusTabScreen() {
                   <Text style={styles.petSpeechText}>{petBubbleText}</Text>
                 </View>
               ) : (
-                <Text style={styles.promptText} numberOfLines={2}>
+                <Text style={styles.promptText} numberOfLines={3}>
                   {promptCopy}
                 </Text>
               )}
             </View>
 
-            {showEnergyCard ? (
-              <View style={styles.energyCheckInCard}>
-                <View style={styles.energyCheckInHeader}>
-                  <Text style={styles.energyCheckInTitle}>
-                    How is your energy right now?
+            <View style={styles.energyGroup}>
+              {showEnergyCard ? (
+                <View style={styles.energySection}>
+                  <View style={styles.energyCheckInHeader}>
+                    <Text style={styles.energyCheckInTitle}>
+                      How is your energy right now?
+                    </Text>
+                    {!checkedEnergyToday ? (
+                      <View style={styles.energyRewardChip}>
+                        <AcornIcon size={13} color={colors.textOnTerracotta} />
+                        <Text style={styles.energyRewardChipText} maxFontSizeMultiplier={1.15}>
+                          +2
+                        </Text>
+                      </View>
+                    ) : null}
+                  </View>
+
+                  <View
+                    accessibilityRole="radiogroup"
+                    accessibilityLabel="Daily energy check-in"
+                    style={styles.energyRow}
+                  >
+                    {DAILY_ENERGY_OPTIONS.map((option) => {
+                      const isSelected = checkedEnergyToday === option.id;
+                      return (
+                        <Pressable
+                          key={option.id}
+                          accessibilityRole="radio"
+                          accessibilityLabel={`${option.label} energy`}
+                          accessibilityState={{ checked: isSelected }}
+                          onPress={() => handleSelectDailyEnergy(option.id)}
+                          style={({ pressed }) => [
+                            styles.energyPill,
+                            isSelected ? styles.energyPillActive : null,
+                            pressed ? styles.pillPressed : null,
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.energyPillText,
+                              isSelected ? styles.energyPillTextActive : null,
+                            ]}
+                            maxFontSizeMultiplier={1.2}
+                          >
+                            {option.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+              ) : (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Energy today is ${activeEnergyConfig?.label}. Tap to change`}
+                  onPress={() => {
+                    triggerSelectionHaptic();
+                    setEnergyExpanded(true);
+                  }}
+                  style={({ pressed }) => [
+                    styles.energySummaryPill,
+                    pressed ? styles.pillPressed : null,
+                  ]}
+                >
+                  <Text style={styles.energySummaryText} maxFontSizeMultiplier={1.2}>
+                    Energy today: {activeEnergyConfig?.label} · Change
                   </Text>
-                  {!checkedEnergyToday ? (
-                    <View style={styles.energyRewardChip}>
-                      <AcornIcon size={13} color={colors.textOnTerracotta} />
-                      <Text style={styles.energyRewardChipText} maxFontSizeMultiplier={1.15}>
-                        +2
-                      </Text>
-                    </View>
+                </Pressable>
+              )}
+
+              {energyRewardNotice ? (
+                <Text accessibilityLiveRegion="polite" style={styles.energyRewardBanner}>
+                  {energyRewardNotice}
+                </Text>
+              ) : null}
+            </View>
+
+            <View style={styles.focusComposerCard}>
+              <View style={styles.inputSection}>
+                <View
+                  style={[
+                    styles.inputShell,
+                    inputFocused ? styles.inputShellFocused : null,
+                  ]}
+                >
+                  <TextInput
+                    accessibilityLabel="What is one thing you are avoiding right now"
+                    value={taskInput}
+                    onChangeText={(text) => {
+                      setTaskInput(text);
+                      if (emptyNudge) setEmptyNudge(null);
+                      if (pickerNotice) setPickerNotice(null);
+                    }}
+                    onFocus={() => setInputFocused(true)}
+                    onBlur={() => setInputFocused(false)}
+                    onSubmitEditing={handleStartFocusing}
+                    placeholder="What's one thing you're avoiding right now?"
+                    placeholderTextColor={colors.textCocoa}
+                    returnKeyType="done"
+                    multiline={false}
+                    maxLength={120}
+                    style={styles.textInput}
+                  />
+
+                  {taskInput.length > 0 ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Clear task input"
+                      hitSlop={layout.hitSlop}
+                      onPress={handleClearTask}
+                      style={({ pressed }) => [
+                        styles.iconButton,
+                        pressed ? styles.pillPressed : null,
+                      ]}
+                    >
+                      <X size={18} color={colors.textCocoa} strokeWidth={1.75} />
+                    </Pressable>
                   ) : null}
                 </View>
 
-                <View
-                  accessibilityRole="radiogroup"
-                  accessibilityLabel="Daily energy check-in"
-                  style={styles.energyRow}
-                >
-                  {DAILY_ENERGY_OPTIONS.map((option) => {
-                    const isSelected = checkedEnergyToday === option.id;
+                <View style={styles.quickIdeasRow}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Pick a task or quick win for me"
+                    onPress={handlePickForMe}
+                    style={({ pressed }) => [
+                      styles.pickForMeChip,
+                      pressed ? styles.pillPressed : null,
+                    ]}
+                  >
+                    <Shuffle size={15} color={colors.sageCta} strokeWidth={2} />
+                    <Text style={styles.pickForMeText} maxFontSizeMultiplier={1.2}>
+                      Pick for me
+                    </Text>
+                  </Pressable>
+
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Fill quick win: ${suggestedQuickWin}`}
+                    accessibilityState={{ selected: isQuickWinActive }}
+                    onPress={() => handlePickQuickWin(suggestedQuickWin)}
+                    style={({ pressed }) => [
+                      styles.ideaChip,
+                      isQuickWinActive ? styles.ideaChipActive : null,
+                      pressed ? styles.pillPressed : null,
+                    ]}
+                  >
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        styles.ideaChipText,
+                        isQuickWinActive ? styles.ideaChipTextActive : null,
+                      ]}
+                      maxFontSizeMultiplier={1.2}
+                    >
+                      {suggestedQuickWin}
+                    </Text>
+                  </Pressable>
+                </View>
+
+                {pickerNotice ? (
+                  <Text style={styles.pickerNoticeText}>{pickerNotice}</Text>
+                ) : null}
+
+                {emptyNudge ? (
+                  <View accessibilityLiveRegion="polite" style={styles.warmNudgeCard}>
+                    <Text style={styles.warmNudgeText}>{emptyNudge}</Text>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Start a quiet 5 minute reset"
+                      onPress={handleStartQuietReset}
+                      style={({ pressed }) => [
+                        styles.resetActionPill,
+                        pressed ? styles.primaryButtonPressed : null,
+                      ]}
+                    >
+                      <Text style={styles.resetActionText} maxFontSizeMultiplier={1.2}>
+                        Start a quiet 5m reset
+                      </Text>
+                    </Pressable>
+                  </View>
+                ) : null}
+              </View>
+
+              <View style={styles.durationSection}>
+                <Text style={styles.inputLabel}>Focus window</Text>
+                <View style={styles.durationRow}>
+                  {DURATION_OPTIONS.map((minutes) => {
+                    const isSelected = selectedDuration === minutes;
                     return (
                       <Pressable
-                        key={option.id}
+                        key={minutes}
                         accessibilityRole="radio"
-                        accessibilityLabel={`${option.label} energy`}
+                        accessibilityLabel={`${minutes} minute focus session`}
                         accessibilityState={{ checked: isSelected }}
-                        onPress={() => handleSelectDailyEnergy(option.id)}
+                        onPress={() => handleSelectDuration(minutes)}
                         style={({ pressed }) => [
-                          styles.energyPill,
-                          isSelected ? styles.energyPillActive : null,
+                          styles.durationPill,
+                          isSelected ? styles.durationPillSelected : null,
                           pressed ? styles.pillPressed : null,
                         ]}
                       >
                         <Text
                           style={[
-                            styles.energyPillText,
-                            isSelected ? styles.energyPillTextActive : null,
+                            styles.durationText,
+                            isSelected ? styles.durationTextSelected : null,
                           ]}
                           maxFontSizeMultiplier={1.2}
                         >
-                          {option.label}
+                          {minutes}m
                         </Text>
                       </Pressable>
                     );
                   })}
                 </View>
               </View>
-            ) : (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Energy today is ${activeEnergyConfig?.label}. Tap to change`}
-                onPress={() => {
-                  triggerSelectionHaptic();
-                  setEnergyExpanded(true);
-                }}
-                style={({ pressed }) => [
-                  styles.energySummaryPill,
-                  pressed ? styles.pillPressed : null,
-                ]}
-              >
-                <Text style={styles.energySummaryText} maxFontSizeMultiplier={1.2}>
-                  Energy today: {activeEnergyConfig?.label} · Change
-                </Text>
-              </Pressable>
-            )}
 
-            {energyRewardNotice ? (
-              <Text accessibilityLiveRegion="polite" style={styles.energyRewardBanner}>
-                {energyRewardNotice}
-              </Text>
-            ) : null}
+              <View style={styles.primaryActionsBlock}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Start focusing for ${selectedDuration} minutes`}
+                  onPress={handleStartFocusing}
+                  style={({ pressed }) => [
+                    styles.primaryButton,
+                    pressed ? styles.primaryButtonPressed : null,
+                  ]}
+                >
+                  <Text style={typography.button} maxFontSizeMultiplier={1.2}>
+                    Start {selectedDuration}m focus
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Break task into tiny steps"
+                  onPress={handleBreakIntoSteps}
+                  style={({ pressed }) => [
+                    styles.secondaryLinkButton,
+                    pressed ? styles.pillPressed : null,
+                  ]}
+                >
+                  <ListTree size={16} color={colors.sageCta} strokeWidth={1.9} />
+                  <Text style={styles.secondaryLinkText} maxFontSizeMultiplier={1.2}>
+                    Break it into tiny steps
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
 
             {completedTinyGoals === 3 ? (
               <View style={styles.tinyGoalsDoneRow}>
@@ -756,10 +973,10 @@ export default function FocusTabScreen() {
                 </Pressable>
               </View>
             ) : (
-              <View style={styles.tinyGoalsCard}>
+              <View style={styles.tinyGoalsSection}>
                 <View style={styles.tinyGoalsHeader}>
                   <View style={styles.tinyGoalsTitleGroup}>
-                    <Text style={styles.rhythmTitle}>Today&apos;s 3 Tiny Goals</Text>
+                    <Text style={styles.sectionHeading}>Today&apos;s 3 Tiny Goals</Text>
                     <Text style={styles.tinyGoalsCount} maxFontSizeMultiplier={1.2}>
                       {completedTinyGoals}/3
                     </Text>
@@ -782,247 +999,86 @@ export default function FocusTabScreen() {
                   </Pressable>
                 </View>
 
-                {(
-                  [
-                    {
-                      id: 'checkedIn',
-                      label: 'Check in your energy',
-                      done: todayGoals.checkedIn,
-                    },
-                    {
-                      id: 'warmedUpOrRoutine',
-                      label: 'Try a 1-min warm-up or routine',
-                      done: todayGoals.warmedUpOrRoutine,
-                    },
-                    {
-                      id: 'focused',
-                      label: 'Finish 1 focus session',
-                      done: todayGoals.focused,
-                    },
-                  ] as const
-                ).map((goal) =>
-                  goal.id === 'warmedUpOrRoutine' && !goal.done ? (
-                    <Pressable
-                      key={goal.id}
-                      accessibilityRole="button"
-                      accessibilityLabel="Try a 1-min warm-up or routine"
-                      hitSlop={layout.hitSlop}
-                      onPress={handleOpenWarmUp}
-                      style={({ pressed }) => [
-                        styles.tinyGoalActionRow,
-                        pressed ? styles.warmUpPressed : null,
-                      ]}
-                    >
-                      <View style={styles.tinyGoalDot} />
-                      <Text numberOfLines={1} style={styles.tinyGoalLabel}>
-                        {goal.label}
-                      </Text>
-                      <ChevronRight
-                        size={15}
-                        color={colors.sageCta}
-                        strokeWidth={2}
-                      />
-                    </Pressable>
-                  ) : (
-                    <View key={goal.id} style={styles.tinyGoalRow}>
+                <View style={styles.tinyGoalsWell}>
+                  {(
+                    [
+                      {
+                        id: 'checkedIn',
+                        label: 'Check in your energy',
+                        done: todayGoals.checkedIn,
+                      },
+                      {
+                        id: 'warmedUpOrRoutine',
+                        label: 'Try a 1-min warm-up or routine',
+                        done: todayGoals.warmedUpOrRoutine,
+                      },
+                      {
+                        id: 'focused',
+                        label: 'Finish 1 focus session',
+                        done: todayGoals.focused,
+                      },
+                    ] as const
+                  ).map((goal, index) =>
+                    goal.id === 'warmedUpOrRoutine' && !goal.done ? (
+                      <Pressable
+                        key={goal.id}
+                        accessibilityRole="button"
+                        accessibilityLabel="Try a 1-min warm-up or routine"
+                        hitSlop={layout.hitSlop}
+                        onPress={handleOpenWarmUp}
+                        style={({ pressed }) => [
+                          styles.tinyGoalActionRow,
+                          index > 0 ? styles.tinyGoalRowDivider : null,
+                          pressed ? styles.warmUpPressed : null,
+                        ]}
+                      >
+                        <View style={styles.tinyGoalDot} />
+                        <Text numberOfLines={1} style={styles.tinyGoalLabel}>
+                          {goal.label}
+                        </Text>
+                        <ChevronRight
+                          size={16}
+                          color={colors.sageCta}
+                          strokeWidth={2}
+                        />
+                      </Pressable>
+                    ) : (
                       <View
+                        key={goal.id}
                         style={[
-                          styles.tinyGoalDot,
-                          goal.done ? styles.tinyGoalDotDone : null,
+                          styles.tinyGoalRow,
+                          index > 0 ? styles.tinyGoalRowDivider : null,
                         ]}
                       >
-                        {goal.done ? (
-                          <Check size={12} color={colors.textOnSage} strokeWidth={2.5} />
-                        ) : null}
+                        <View
+                          style={[
+                            styles.tinyGoalDot,
+                            goal.done ? styles.tinyGoalDotDone : null,
+                          ]}
+                        >
+                          {goal.done ? (
+                            <Check size={12} color={colors.textOnSage} strokeWidth={2.5} />
+                          ) : null}
+                        </View>
+                        <Text
+                          numberOfLines={1}
+                          style={[
+                            styles.tinyGoalLabel,
+                            goal.done ? styles.tinyGoalLabelDone : null,
+                          ]}
+                        >
+                          {goal.label}
+                        </Text>
                       </View>
-                      <Text
-                        numberOfLines={1}
-                        style={[
-                          styles.tinyGoalLabel,
-                          goal.done ? styles.tinyGoalLabelDone : null,
-                        ]}
-                      >
-                        {goal.label}
-                      </Text>
-                    </View>
-                  )
-                )}
+                    )
+                  )}
+                </View>
               </View>
             )}
 
-            <View style={styles.inputSection}>
-              <View
-                style={[
-                  styles.inputShell,
-                  inputFocused ? styles.inputShellFocused : null,
-                ]}
-              >
-                <TextInput
-                  accessibilityLabel="What is one thing you are avoiding right now"
-                  value={taskInput}
-                  onChangeText={(text) => {
-                    setTaskInput(text);
-                    if (emptyNudge) setEmptyNudge(null);
-                    if (pickerNotice) setPickerNotice(null);
-                  }}
-                  onFocus={() => setInputFocused(true)}
-                  onBlur={() => setInputFocused(false)}
-                  onSubmitEditing={handleStartFocusing}
-                  placeholder="What's one thing you're avoiding right now?"
-                  placeholderTextColor={colors.textCocoa}
-                  returnKeyType="done"
-                  multiline={false}
-                  maxLength={120}
-                  style={styles.textInput}
-                />
-
-                {taskInput.length > 0 ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Clear task input"
-                    hitSlop={layout.hitSlop}
-                    onPress={handleClearTask}
-                    style={({ pressed }) => [
-                      styles.iconButton,
-                      pressed ? styles.pillPressed : null,
-                    ]}
-                  >
-                    <X size={18} color={colors.textCocoa} strokeWidth={1.75} />
-                  </Pressable>
-                ) : null}
-              </View>
-
-              <View style={styles.quickIdeasRow}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Pick a task or quick win for me"
-                  onPress={handlePickForMe}
-                  style={({ pressed }) => [
-                    styles.pickForMeChip,
-                    pressed ? styles.pillPressed : null,
-                  ]}
-                >
-                  <Shuffle size={15} color={colors.sageCta} strokeWidth={2} />
-                  <Text style={styles.pickForMeText} maxFontSizeMultiplier={1.2}>
-                    Pick for me
-                  </Text>
-                </Pressable>
-
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Fill quick win: ${suggestedQuickWin}`}
-                  accessibilityState={{ selected: isQuickWinActive }}
-                  onPress={() => handlePickQuickWin(suggestedQuickWin)}
-                  style={({ pressed }) => [
-                    styles.ideaChip,
-                    isQuickWinActive ? styles.ideaChipActive : null,
-                    pressed ? styles.pillPressed : null,
-                  ]}
-                >
-                  <Text
-                    numberOfLines={1}
-                    style={[
-                      styles.ideaChipText,
-                      isQuickWinActive ? styles.ideaChipTextActive : null,
-                    ]}
-                    maxFontSizeMultiplier={1.2}
-                  >
-                    {suggestedQuickWin}
-                  </Text>
-                </Pressable>
-              </View>
-
-              {pickerNotice ? (
-                <Text style={styles.pickerNoticeText}>{pickerNotice}</Text>
-              ) : null}
-
-              {emptyNudge ? (
-                <View accessibilityLiveRegion="polite" style={styles.warmNudgeCard}>
-                  <Text style={styles.warmNudgeText}>{emptyNudge}</Text>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Start a quiet 5 minute reset"
-                    onPress={handleStartQuietReset}
-                    style={({ pressed }) => [
-                      styles.resetActionPill,
-                      pressed ? styles.primaryButtonPressed : null,
-                    ]}
-                  >
-                    <Text style={styles.resetActionText} maxFontSizeMultiplier={1.2}>
-                      Start a quiet 5m reset
-                    </Text>
-                  </Pressable>
-                </View>
-              ) : null}
-            </View>
-
-            <View style={styles.durationSection}>
-              <Text style={styles.inputLabel}>Focus window</Text>
-              <View style={styles.durationRow}>
-                {DURATION_OPTIONS.map((minutes) => {
-                  const isSelected = selectedDuration === minutes;
-                  return (
-                    <Pressable
-                      key={minutes}
-                      accessibilityRole="radio"
-                      accessibilityLabel={`${minutes} minute focus session`}
-                      accessibilityState={{ checked: isSelected }}
-                      onPress={() => handleSelectDuration(minutes)}
-                      style={({ pressed }) => [
-                        styles.durationPill,
-                        isSelected ? styles.durationPillSelected : null,
-                        pressed ? styles.pillPressed : null,
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.durationText,
-                          isSelected ? styles.durationTextSelected : null,
-                        ]}
-                        maxFontSizeMultiplier={1.2}
-                      >
-                        {minutes}m
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </View>
-
-            <View style={styles.primaryActionsBlock}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Start focusing for ${selectedDuration} minutes`}
-                onPress={handleStartFocusing}
-                style={({ pressed }) => [
-                  styles.primaryButton,
-                  pressed ? styles.primaryButtonPressed : null,
-                ]}
-              >
-                <Text style={typography.button} maxFontSizeMultiplier={1.2}>
-                  Start {selectedDuration}m focus
-                </Text>
-              </Pressable>
-
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Break task into tiny steps"
-                onPress={handleBreakIntoSteps}
-                style={({ pressed }) => [
-                  styles.secondaryLinkButton,
-                  pressed ? styles.pillPressed : null,
-                ]}
-              >
-                <ListTree size={16} color={colors.sageCta} strokeWidth={1.9} />
-                <Text style={styles.secondaryLinkText} maxFontSizeMultiplier={1.2}>
-                  Break it into tiny steps
-                </Text>
-              </Pressable>
-            </View>
-
             <View style={styles.routinesSection}>
               <View style={styles.sectionHeaderRow}>
-                <Text style={styles.rhythmTitle}>Guided Routines</Text>
+                <Text style={styles.sectionHeading}>Guided Routines</Text>
                 <Text style={typography.caption}>Step by step</Text>
               </View>
 
@@ -1098,7 +1154,6 @@ export default function FocusTabScreen() {
                         <Text style={styles.routineCardCta} maxFontSizeMultiplier={1.15}>
                           {isLocked ? 'Unlock with Pro' : 'Start routine'}
                         </Text>
-                        <ChevronRight size={14} color={colors.sageCta} strokeWidth={2} />
                       </View>
                     </Pressable>
                   );
@@ -1163,7 +1218,11 @@ export default function FocusTabScreen() {
                           : styles.rhythmDotRest,
                         day.isToday ? styles.rhythmDotTodayRing : null,
                       ]}
-                    />
+                    >
+                      {day.state === 'active' ? (
+                        <Check size={14} color={colors.textOnSage} strokeWidth={2.4} />
+                      ) : null}
+                    </View>
                     <Text
                       style={[
                         styles.rhythmDayLabel,
@@ -1193,6 +1252,14 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: colors.canvas,
+  },
+  acornCelebrateOverlay: {
+    position: 'absolute',
+    top: 72,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    zIndex: 20,
   },
   flex: {
     flex: 1,
@@ -1226,7 +1293,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: 6,
     borderRadius: radii.pill,
-    backgroundColor: colors.surfacePaper,
+    backgroundColor: colors.surfaceSand,
     borderColor: colors.borderLinen,
     borderWidth: 1,
     alignItems: 'center',
@@ -1250,7 +1317,7 @@ const styles = StyleSheet.create({
     width: 96,
     height: 4,
     borderRadius: radii.pill,
-    backgroundColor: colors.surfaceSand,
+    backgroundColor: colors.canvas,
     overflow: 'hidden',
   },
   bondMiniFill: {
@@ -1284,13 +1351,16 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     alignItems: 'center',
-    paddingTop: spacing.xs,
-    paddingBottom: spacing.xl,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xxl,
   },
   contentColumn: {
     width: '100%',
     maxWidth: layout.maxContentWidth,
-    gap: spacing.md,
+    gap: spacing.lg,
+  },
+  sectionHeading: {
+    ...typography.sectionTitle,
   },
   welcomeBackCard: {
     backgroundColor: colors.surfacePaper,
@@ -1298,14 +1368,11 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderRadius: radii.card,
     borderCurve: 'continuous',
-    padding: spacing.base,
+    padding: spacing.base + 2,
     gap: spacing.sm,
   },
   welcomeBackTitle: {
-    ...typography.cardTitle,
-    fontSize: 16,
-    lineHeight: 22,
-    color: colors.textEspresso,
+    ...typography.sectionTitle,
   },
   welcomeBackBody: {
     ...typography.caption,
@@ -1350,13 +1417,14 @@ const styles = StyleSheet.create({
   },
   heroBlock: {
     alignItems: 'center',
-    gap: spacing.xs + 2,
+    gap: spacing.sm,
   },
   promptText: {
     ...typography.screenTitle,
-    fontSize: 19,
-    lineHeight: 25,
+    fontSize: 21,
+    lineHeight: 27,
     textAlign: 'center',
+    maxWidth: 320,
     paddingHorizontal: spacing.xs,
   },
   petSpeechBubble: {
@@ -1366,7 +1434,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.card,
     borderCurve: 'continuous',
     paddingHorizontal: spacing.base,
-    paddingVertical: spacing.sm + 2,
+    paddingVertical: spacing.md,
     maxWidth: '94%',
   },
   petSpeechText: {
@@ -1376,13 +1444,10 @@ const styles = StyleSheet.create({
     color: colors.textEspresso,
     textAlign: 'center',
   },
-  energyCheckInCard: {
-    backgroundColor: colors.surfacePaper,
-    borderColor: colors.borderLinen,
-    borderWidth: 1,
-    borderRadius: radii.card,
-    borderCurve: 'continuous',
-    padding: spacing.md + 2,
+  energyGroup: {
+    gap: spacing.sm,
+  },
+  energySection: {
     gap: spacing.sm + 2,
   },
   energyCheckInHeader: {
@@ -1415,7 +1480,7 @@ const styles = StyleSheet.create({
   energyRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: spacing.sm + 2,
   },
   energyPill: {
     flex: 1,
@@ -1441,10 +1506,10 @@ const styles = StyleSheet.create({
     color: colors.textOnSage,
   },
   energySummaryPill: {
-    minHeight: layout.minTouchTarget,
+    minHeight: 44,
     alignSelf: 'center',
     borderRadius: radii.pill,
-    backgroundColor: colors.surfacePaper,
+    backgroundColor: colors.surfaceSand,
     borderColor: colors.borderLinen,
     borderWidth: 1,
     paddingHorizontal: spacing.base,
@@ -1462,15 +1527,27 @@ const styles = StyleSheet.create({
     color: colors.sageCta,
     textAlign: 'center',
   },
-  tinyGoalsCard: {
+  focusComposerCard: {
     backgroundColor: colors.surfacePaper,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    borderRadius: radii.composer,
+    borderCurve: 'continuous',
+    padding: spacing.gutter,
+    gap: spacing.base,
+    boxShadow: shadows.elevated,
+  },
+  tinyGoalsSection: {
+    gap: spacing.sm + 2,
+  },
+  tinyGoalsWell: {
+    backgroundColor: colors.surfaceSand,
     borderColor: colors.borderLinen,
     borderWidth: 1,
     borderRadius: radii.card,
     borderCurve: 'continuous',
     paddingHorizontal: spacing.base,
-    paddingVertical: spacing.md,
-    gap: spacing.sm,
+    paddingVertical: spacing.xs,
   },
   tinyGoalsHeader: {
     flexDirection: 'row',
@@ -1483,7 +1560,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     minWidth: 0,
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'baseline',
     flexWrap: 'wrap',
     gap: spacing.xs + 2,
   },
@@ -1512,27 +1589,33 @@ const styles = StyleSheet.create({
   warmUpCompactText: {
     ...typography.caption,
     fontSize: 12,
-    color: colors.sageCta,
+    color: colors.textEspresso,
   },
   tinyGoalRow: {
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm + 2,
+    paddingVertical: spacing.sm,
   },
   tinyGoalActionRow: {
-    minHeight: 44,
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm + 2,
-    borderRadius: radii.card,
+    paddingVertical: spacing.sm,
+  },
+  tinyGoalRowDivider: {
+    borderTopWidth: 1,
+    borderTopColor: colors.borderLinen,
   },
   tinyGoalDot: {
-    width: 20,
-    height: 20,
+    width: 22,
+    height: 22,
     borderRadius: radii.pill,
     borderWidth: 1.5,
-    borderColor: colors.borderLinen,
-    backgroundColor: colors.surfaceSand,
+    borderColor: colors.sageAccent,
+    backgroundColor: colors.canvas,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1577,18 +1660,18 @@ const styles = StyleSheet.create({
     color: colors.textOnSage,
   },
   inputSection: {
-    gap: spacing.sm,
+    gap: spacing.md,
   },
   inputLabel: {
     ...typography.caption,
     color: colors.textCocoa,
   },
   inputShell: {
-    minHeight: 50,
-    backgroundColor: colors.surfacePaper,
+    minHeight: 54,
+    backgroundColor: colors.canvas,
     borderColor: colors.borderLinen,
     borderWidth: 1.5,
-    borderRadius: radii.card,
+    borderRadius: radii.input,
     borderCurve: 'continuous',
     paddingLeft: spacing.base,
     paddingRight: spacing.xs,
@@ -1597,6 +1680,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   inputShellFocused: {
+    backgroundColor: colors.surfacePaper,
     borderColor: colors.sageCta,
   },
   textInput: {
@@ -1620,7 +1704,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceSand,
     borderColor: colors.borderLinen,
     borderWidth: 1,
-    borderRadius: radii.card,
+    borderRadius: radii.input,
     borderCurve: 'continuous',
     padding: spacing.md,
     gap: spacing.sm,
@@ -1630,7 +1714,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceSand,
     borderColor: colors.borderLinen,
     borderWidth: 1,
-    borderRadius: radii.card,
+    borderRadius: radii.input,
     borderCurve: 'continuous',
     padding: spacing.md,
   },
@@ -1655,15 +1739,13 @@ const styles = StyleSheet.create({
   },
   primaryActionsBlock: {
     gap: spacing.xs,
-    paddingTop: spacing.xs,
   },
   routinesSection: {
-    gap: spacing.sm,
-    paddingTop: spacing.xs,
+    gap: spacing.sm + 2,
   },
   sectionHeaderRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'baseline',
     justifyContent: 'space-between',
     gap: spacing.sm,
   },
@@ -1672,8 +1754,8 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   routineCard: {
-    width: 224,
-    backgroundColor: colors.surfacePaper,
+    width: 236,
+    backgroundColor: colors.surfaceSand,
     borderColor: colors.borderLinen,
     borderWidth: 1,
     borderRadius: radii.card,
@@ -1698,11 +1780,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
     borderRadius: radii.pill,
-    paddingHorizontal: spacing.sm + 1,
+    paddingHorizontal: spacing.sm + 2,
     paddingVertical: 3,
   },
   routineTierFree: {
-    backgroundColor: colors.surfaceSand,
+    backgroundColor: colors.surfacePaper,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
   },
   routineTierPro: {
     backgroundColor: colors.terracotta,
@@ -1717,10 +1801,9 @@ const styles = StyleSheet.create({
     color: colors.textOnTerracotta,
   },
   routineCardTitle: {
-    ...typography.cardTitle,
+    ...typography.sectionTitle,
     fontSize: 16,
     lineHeight: 22,
-    color: colors.textEspresso,
   },
   routineCardSub: {
     ...typography.caption,
@@ -1732,7 +1815,7 @@ const styles = StyleSheet.create({
   routineCardFooter: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
     paddingTop: spacing.xs,
   },
   routineCardCta: {
@@ -1741,26 +1824,24 @@ const styles = StyleSheet.create({
     color: colors.sageCta,
   },
   rhythmCard: {
-    backgroundColor: colors.surfacePaper,
+    backgroundColor: colors.surfaceSand,
     borderColor: colors.borderLinen,
     borderWidth: 1,
     borderRadius: radii.card,
     borderCurve: 'continuous',
-    padding: spacing.base,
+    padding: spacing.base + 2,
     gap: spacing.sm,
-    marginTop: spacing.xs,
   },
   rhythmHeaderRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'baseline',
     justifyContent: 'space-between',
     gap: spacing.sm,
   },
   rhythmTitle: {
-    ...typography.cardTitle,
-    fontSize: 15,
-    lineHeight: 20,
-    color: colors.textEspresso,
+    ...typography.sectionTitle,
+    fontSize: 17,
+    lineHeight: 22,
   },
   rhythmMeta: {
     ...typography.caption,
@@ -1781,19 +1862,21 @@ const styles = StyleSheet.create({
   },
   rhythmDayColumn: {
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
     flex: 1,
   },
   rhythmDot: {
-    width: 24,
-    height: 24,
+    width: 28,
+    height: 28,
     borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   rhythmDotActive: {
     backgroundColor: colors.sageCta,
   },
   rhythmDotRest: {
-    backgroundColor: colors.surfaceSand,
+    backgroundColor: colors.canvas,
     borderColor: colors.borderLinen,
     borderWidth: 1,
   },
@@ -1812,15 +1895,15 @@ const styles = StyleSheet.create({
   quickIdeasRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: spacing.sm + 2,
   },
   pickForMeChip: {
     minHeight: 44,
     paddingHorizontal: spacing.md + 2,
     borderRadius: radii.pill,
-    backgroundColor: colors.surfacePaper,
-    borderColor: colors.sageCta,
-    borderWidth: 1.5,
+    backgroundColor: colors.surfaceSand,
+    borderColor: colors.sageAccent,
+    borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1830,7 +1913,7 @@ const styles = StyleSheet.create({
   pickForMeText: {
     ...typography.caption,
     fontSize: 14,
-    color: colors.sageCta,
+    color: colors.textEspresso,
   },
   ideaChip: {
     flex: 1,
@@ -1838,11 +1921,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     borderRadius: radii.pill,
     backgroundColor: colors.surfaceSand,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   ideaChipActive: {
     backgroundColor: colors.sageCta,
+    borderColor: colors.sageCta,
   },
   ideaChipText: {
     ...typography.caption,
@@ -1853,15 +1939,15 @@ const styles = StyleSheet.create({
     color: colors.textOnSage,
   },
   durationSection: {
-    gap: spacing.xs + 2,
+    gap: spacing.sm,
   },
   durationRow: {
     flexDirection: 'row',
-    gap: spacing.sm,
+    gap: spacing.sm + 2,
   },
   durationPill: {
     flex: 1,
-    minHeight: layout.minTouchTarget,
+    minHeight: 46,
     borderRadius: radii.pill,
     backgroundColor: colors.surfaceSand,
     borderColor: colors.borderLinen,
@@ -1884,7 +1970,7 @@ const styles = StyleSheet.create({
     color: colors.textOnSage,
   },
   primaryButton: {
-    minHeight: 50,
+    minHeight: 54,
     borderRadius: radii.pill,
     backgroundColor: colors.sageCta,
     alignItems: 'center',

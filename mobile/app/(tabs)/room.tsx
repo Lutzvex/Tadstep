@@ -26,6 +26,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { AcornIcon } from '@/components/AcornIcon';
 import { MascotStage, type MascotMood } from '@/components/MascotStage';
 import { MicroLottie } from '@/components/MicroLottie';
+import { TactileLottie } from '../../components/TactileLottie';
 import { type FocusSessionRecord, listRecentFocusSessions } from '@/db/schema';
 import { useCompanionStore } from '@/store/useCompanionStore';
 import { colors, layout, radii, shadows, spacing, typography } from '@/theme/tokens';
@@ -196,6 +197,10 @@ export default function CozyRoomTabScreen() {
     shouldCelebrateArrival ? 'celebrating' : 'idle'
   );
   const [showConfetti, setShowConfetti] = useState(shouldCelebrateArrival);
+  const [arrivalAcornKey, setArrivalAcornKey] = useState<number | null>(
+    shouldCelebrateArrival ? 1 : null
+  );
+  const [sparkleKey, setSparkleKey] = useState<number | null>(null);
   const [recentSessions, setRecentSessions] = useState<FocusSessionRecord[]>([]);
   const [roomNote, setRoomNote] = useState<string | null>(null);
 
@@ -209,11 +214,31 @@ export default function CozyRoomTabScreen() {
     if (sessionAcorns > 0) {
       setStageMood('celebrating');
       setShowConfetti(true);
+      setArrivalAcornKey(Date.now());
     } else {
       setStageMood('idle');
       setShowConfetti(false);
+      setArrivalAcornKey(null);
     }
   }, [arrivedFromSession, sessionAcorns, sessionId]);
+
+  useEffect(() => {
+    if (arrivalAcornKey === null) return;
+    const timeout = setTimeout(() => {
+      setArrivalAcornKey((current) =>
+        current === arrivalAcornKey ? null : current
+      );
+    }, 1600);
+    return () => clearTimeout(timeout);
+  }, [arrivalAcornKey]);
+
+  useEffect(() => {
+    if (sparkleKey === null) return;
+    const timeout = setTimeout(() => {
+      setSparkleKey((current) => (current === sparkleKey ? null : current));
+    }, 1900);
+    return () => clearTimeout(timeout);
+  }, [sparkleKey]);
 
   useEffect(() => {
     if (stageMood === 'idle' || !reducedMotion) return;
@@ -248,14 +273,19 @@ export default function CozyRoomTabScreen() {
   const handlePetMascot = () => {
     triggerLightHaptic();
     setStageMood('petted');
+    setSparkleKey(Date.now());
   };
 
   const handleItemAction = (item: CozyRoomItem) => {
     const isUnlocked = unlockedRoomItems.includes(item.id);
     if (isUnlocked) {
+      const wasEquipped = equippedRoomItems.includes(item.id);
       triggerSelectionHaptic();
       toggleEquipRoomItem(item.id);
       setStageMood('petted');
+      if (!wasEquipped) {
+        setSparkleKey(Date.now());
+      }
       setRoomNote(null);
       return;
     }
@@ -274,6 +304,7 @@ export default function CozyRoomTabScreen() {
       triggerSuccessHaptic();
       setStageMood('celebrating');
       setShowConfetti(true);
+      setSparkleKey(Date.now());
       setRoomNote(`${item.name} is now placed on ${mascotName}'s desk.`);
     }
   };
@@ -342,6 +373,17 @@ export default function CozyRoomTabScreen() {
         <View style={styles.contentColumn}>
           {arrivedFromSession && sessionAcorns > 0 ? (
             <View style={styles.celebrationCard}>
+              {arrivalAcornKey !== null ? (
+                <View pointerEvents="none" style={styles.celebrationBurstWrap}>
+                  <TactileLottie
+                    key={arrivalAcornKey}
+                    preset="acorn-celebrate"
+                    size={76}
+                    hideWhenReducedMotion
+                    onFinish={() => setArrivalAcornKey(null)}
+                  />
+                </View>
+              ) : null}
               <View style={styles.rewardBadge}>
                 <AcornIcon size={17} color={colors.textOnTerracotta} />
                 <Text style={styles.rewardBadgeText}>
@@ -371,76 +413,89 @@ export default function CozyRoomTabScreen() {
             </View>
           ) : null}
 
-          <View style={styles.bondCard}>
-            <View style={styles.bondCardHeader}>
-              <View style={styles.bondTitleRow}>
-                <View style={styles.bondLevelBadge}>
-                  <Heart size={13} color={colors.textOnTerracotta} strokeWidth={2.2} />
-                  <Text style={styles.bondLevelText} maxFontSizeMultiplier={1.2}>
-                    Lv {bond.level}
-                  </Text>
+          <View style={styles.sanctuaryCard}>
+            <View style={styles.sanctuaryStage}>
+              {sparkleKey !== null ? (
+                <View pointerEvents="none" style={styles.sanctuarySparkleWrap}>
+                  <TactileLottie
+                    key={sparkleKey}
+                    preset="companion-sparkle"
+                    size={212}
+                    hideWhenReducedMotion
+                    onFinish={() => setSparkleKey(null)}
+                  />
                 </View>
-                <Text style={styles.bondTitleText}>{bond.title}</Text>
-              </View>
-              <Text style={styles.bondXpValue} maxFontSizeMultiplier={1.2}>
-                {bond.isMaxLevel
-                  ? 'Max Bond'
-                  : `${bond.currentLevelXp} / ${bond.nextLevelXp} XP`}
-              </Text>
+              ) : null}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Pet ${mascotName}`}
+                onPress={handlePetMascot}
+                style={({ pressed }) => [pressed ? styles.pressedOpacity : null]}
+              >
+                <MascotStage
+                  mascotId={mascotId}
+                  mood={stageMood}
+                  size="md"
+                  onMoodAnimationComplete={() => setStageMood('idle')}
+                />
+              </Pressable>
+
+              <Text style={styles.roomStageHeading}>{mascotName}&apos;s desk</Text>
+
+              {equippedItems.length > 0 ? (
+                <View style={styles.equippedShelfRow}>
+                  {equippedItems.map((item) => (
+                    <View key={item.id} style={styles.equippedChip}>
+                      {renderDecorIcon(item.icon, colors.sageCta, 15)}
+                      <Text style={styles.equippedChipText} maxFontSizeMultiplier={1.25}>
+                        {item.name}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              ) : (
+                <Text style={styles.stageHelperText}>
+                  Tap any unlocked item below to place it on {mascotName}&apos;s desk.
+                </Text>
+              )}
             </View>
 
-            <View style={styles.bondTrack}>
-              <View
-                style={[
-                  styles.bondFill,
-                  { width: `${Math.max(4, Math.round(bond.progressRatio * 100))}%` },
-                ]}
-              />
-            </View>
-
-            <Text style={typography.caption}>
-              {bond.isMaxLevel
-                ? `You and ${mascotName} reached maximum bond together.`
-                : `Next milestone: Lv ${bond.level + 1} · ${bond.nextTitle}`}
-            </Text>
-          </View>
-
-          <View style={styles.roomStageCard}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Pet ${mascotName}`}
-              onPress={handlePetMascot}
-              style={({ pressed }) => [pressed ? styles.pressedOpacity : null]}
-            >
-              <MascotStage
-                mascotId={mascotId}
-                mood={stageMood}
-                size="md"
-                onMoodAnimationComplete={() => setStageMood('idle')}
-              />
-            </Pressable>
-
-            <Text style={styles.roomStageHeading}>{mascotName}'s desk</Text>
-
-            {equippedItems.length > 0 ? (
-              <View style={styles.equippedShelfRow}>
-                {equippedItems.map((item) => (
-                  <View key={item.id} style={styles.equippedChip}>
-                    {renderDecorIcon(item.icon, colors.sageCta, 15)}
-                    <Text style={styles.equippedChipText} maxFontSizeMultiplier={1.25}>
-                      {item.name}
+            <View style={styles.sanctuaryBondFooter}>
+              <View style={styles.bondCardHeader}>
+                <View style={styles.bondTitleRow}>
+                  <View style={styles.bondLevelBadge}>
+                    <Heart size={13} color={colors.textOnTerracotta} strokeWidth={2.2} />
+                    <Text style={styles.bondLevelText} maxFontSizeMultiplier={1.2}>
+                      Lv {bond.level}
                     </Text>
                   </View>
-                ))}
+                  <Text style={styles.bondTitleText}>{bond.title}</Text>
+                </View>
+                <Text style={styles.bondXpValue} maxFontSizeMultiplier={1.2}>
+                  {bond.isMaxLevel
+                    ? 'Max Bond'
+                    : `${bond.currentLevelXp} / ${bond.nextLevelXp} XP`}
+                </Text>
               </View>
-            ) : (
+
+              <View style={styles.bondTrack}>
+                <View
+                  style={[
+                    styles.bondFill,
+                    { width: `${Math.max(4, Math.round(bond.progressRatio * 100))}%` },
+                  ]}
+                />
+              </View>
+
               <Text style={typography.caption}>
-                Tap any unlocked item below to place it on {mascotName}'s desk.
+                {bond.isMaxLevel
+                  ? `You and ${mascotName} reached maximum bond together.`
+                  : `Next milestone: Lv ${bond.level + 1} · ${bond.nextTitle}`}
               </Text>
-            )}
+            </View>
           </View>
 
-          <View style={styles.progressCard}>
+          <View style={styles.progressBand}>
             <View style={styles.progressPrimary}>
               <Text style={styles.minutesValue}>{totalFocusedMinutes}</Text>
               <Text style={styles.minutesLabel}>Total minutes focused together</Text>
@@ -454,7 +509,7 @@ export default function CozyRoomTabScreen() {
 
           <View style={styles.catalogSection}>
             <View style={styles.catalogHeader}>
-              <Text style={typography.cardTitle}>Cozy desk decor</Text>
+              <Text style={typography.sectionTitle}>Cozy desk decor</Text>
               <Text style={typography.caption}>
                 {unlockedRoomItems.length} of {COZY_ROOM_ITEMS.length} unlocked
               </Text>
@@ -520,7 +575,9 @@ export default function CozyRoomTabScreen() {
 
                     <View style={styles.itemCopy}>
                       <Text style={styles.itemTitle}>{item.name}</Text>
-                      <Text style={typography.caption}>{item.description}</Text>
+                      <Text numberOfLines={2} style={typography.caption}>
+                        {item.description}
+                      </Text>
                     </View>
 
                     <View
@@ -621,8 +678,6 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     ...typography.screenTitle,
-    fontSize: 22,
-    lineHeight: 28,
   },
   topBarRight: {
     flexDirection: 'row',
@@ -678,12 +733,19 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfacePaper,
     borderColor: colors.sageAccent,
     borderWidth: 1.5,
-    borderRadius: radii.card,
+    borderRadius: radii.composer,
     borderCurve: 'continuous',
     padding: spacing.gutter,
     gap: spacing.sm,
     alignItems: 'flex-start',
     boxShadow: shadows.elevated,
+    position: 'relative',
+  },
+  celebrationBurstWrap: {
+    position: 'absolute',
+    top: 8,
+    right: 12,
+    zIndex: 2,
   },
   shortSessionCard: {
     backgroundColor: colors.surfaceSand,
@@ -695,13 +757,34 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     alignItems: 'flex-start',
   },
-  bondCard: {
-    backgroundColor: colors.surfacePaper,
+  sanctuaryCard: {
     borderColor: colors.borderLinen,
     borderWidth: 1,
-    borderRadius: radii.card,
+    borderRadius: radii.sheet,
     borderCurve: 'continuous',
-    padding: spacing.base,
+    overflow: 'hidden',
+  },
+  sanctuaryStage: {
+    backgroundColor: colors.mascotStage,
+    padding: spacing.lg,
+    alignItems: 'center',
+    gap: spacing.md,
+    position: 'relative',
+  },
+  sanctuarySparkleWrap: {
+    position: 'absolute',
+    top: spacing.sm,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    zIndex: 4,
+  },
+  sanctuaryBondFooter: {
+    backgroundColor: colors.surfaceSand,
+    borderTopColor: colors.borderLinen,
+    borderTopWidth: 1,
+    paddingHorizontal: spacing.gutter,
+    paddingVertical: spacing.base,
     gap: spacing.sm,
   },
   bondCardHeader: {
@@ -747,7 +830,7 @@ const styles = StyleSheet.create({
     width: '100%',
     height: 8,
     borderRadius: radii.pill,
-    backgroundColor: colors.surfaceSand,
+    backgroundColor: colors.canvas,
     overflow: 'hidden',
   },
   bondFill: {
@@ -773,19 +856,14 @@ const styles = StyleSheet.create({
     ...typography.body,
     color: colors.textCocoa,
   },
-  roomStageCard: {
-    backgroundColor: colors.mascotStage,
-    borderColor: colors.borderLinen,
-    borderWidth: 1,
-    borderRadius: radii.sheet,
-    borderCurve: 'continuous',
-    padding: spacing.lg,
-    alignItems: 'center',
-    gap: spacing.md,
-  },
   roomStageHeading: {
-    ...typography.cardTitle,
-    fontSize: 17,
+    ...typography.sectionTitle,
+    fontSize: 20,
+    lineHeight: 26,
+  },
+  stageHelperText: {
+    ...typography.caption,
+    textAlign: 'center',
   },
   equippedShelfRow: {
     flexDirection: 'row',
@@ -798,6 +876,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     backgroundColor: colors.surfacePaper,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
     borderRadius: radii.pill,
     paddingHorizontal: spacing.md,
     paddingVertical: 7,
@@ -806,39 +886,37 @@ const styles = StyleSheet.create({
     ...typography.caption,
     color: colors.textEspresso,
   },
-  progressCard: {
-    backgroundColor: colors.surfacePaper,
-    borderColor: colors.borderLinen,
-    borderWidth: 1,
-    borderRadius: radii.card,
-    borderCurve: 'continuous',
-    padding: spacing.gutter,
-    gap: spacing.sm,
+  progressBand: {
+    paddingHorizontal: spacing.xs,
+    paddingVertical: spacing.xs,
+    gap: spacing.xs + 2,
   },
   progressPrimary: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    gap: spacing.sm,
+    gap: spacing.sm + 2,
     flexWrap: 'wrap',
   },
   minutesValue: {
     ...typography.display,
-    fontSize: 34,
-    lineHeight: 40,
+    fontSize: 38,
+    lineHeight: 42,
     fontVariant: ['tabular-nums'],
   },
   minutesLabel: {
     ...typography.cardTitle,
     fontSize: 16,
-    color: colors.textCocoa,
+    lineHeight: 22,
+    color: colors.textEspresso,
   },
   catalogSection: {
     gap: spacing.md,
   },
   catalogHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'baseline',
     justifyContent: 'space-between',
+    gap: spacing.sm,
   },
   roomNoteText: {
     ...typography.caption,
@@ -853,12 +931,12 @@ const styles = StyleSheet.create({
   },
   itemCard: {
     minHeight: 76,
-    backgroundColor: colors.surfacePaper,
+    backgroundColor: colors.surfaceSand,
     borderColor: colors.borderLinen,
     borderWidth: 1,
-    borderRadius: radii.card,
+    borderRadius: radii.input,
     borderCurve: 'continuous',
-    padding: spacing.base,
+    padding: spacing.md + 2,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
@@ -867,6 +945,7 @@ const styles = StyleSheet.create({
     width: '48.5%',
   },
   itemCardEquipped: {
+    backgroundColor: colors.surfacePaper,
     borderColor: colors.sageAccent,
     borderWidth: 1.5,
   },
@@ -874,18 +953,23 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: radii.pill,
-    backgroundColor: colors.surfaceSand,
+    backgroundColor: colors.canvas,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   itemIconWarm: {
     backgroundColor: '#F3DFCF',
+    borderColor: 'transparent',
   },
   itemIconSage: {
     backgroundColor: '#E5EFE8',
+    borderColor: 'transparent',
   },
   itemCopy: {
     flex: 1,
+    minWidth: 0,
     gap: 2,
   },
   itemTitle: {
@@ -901,18 +985,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
+    flexShrink: 0,
   },
   itemActionEquipped: {
     backgroundColor: colors.sageCta,
   },
   itemActionPlace: {
-    backgroundColor: colors.surfaceSand,
+    backgroundColor: colors.surfacePaper,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
   },
   itemActionUnlock: {
     backgroundColor: colors.terracotta,
   },
   itemActionLocked: {
-    backgroundColor: colors.surfaceSand,
+    backgroundColor: colors.canvas,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
   },
   itemActionText: {
     ...typography.caption,
@@ -941,12 +1030,13 @@ const styles = StyleSheet.create({
     maxWidth: layout.maxContentWidth,
   },
   primaryButton: {
-    minHeight: 52,
+    minHeight: 54,
     borderRadius: radii.pill,
     backgroundColor: colors.sageCta,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.lg,
+    boxShadow: shadows.elevated,
   },
   primaryButtonPressed: {
     backgroundColor: colors.sageCtaPressed,

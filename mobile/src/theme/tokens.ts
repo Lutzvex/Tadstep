@@ -43,10 +43,18 @@ export const typography = {
     letterSpacing: -0.25,
     color: colors.textEspresso,
   },
+  sectionTitle: {
+    fontFamily: fontFamilies.displaySemiBold,
+    fontSize: 18,
+    lineHeight: 24,
+    letterSpacing: -0.2,
+    color: colors.textEspresso,
+  },
   timerDigits: {
     fontFamily: fontFamilies.displayMedium,
-    fontSize: 44,
-    lineHeight: 48,
+    fontSize: 48,
+    lineHeight: 52,
+    letterSpacing: -0.5,
     fontVariant: ['tabular-nums'],
     color: colors.textEspresso,
   },
@@ -88,7 +96,9 @@ export const spacing = {
 } as const;
 
 export const radii = {
+  input: 20,
   card: 24,
+  composer: 28,
   sheet: 32,
   pill: 999,
 } as const;
@@ -108,7 +118,7 @@ export const layout = {
 
 export const shadows = {
   none: 'none',
-  elevated: '0 12px 28px rgba(46, 38, 32, 0.10)',
+  elevated: '0 10px 24px rgba(46, 38, 32, 0.08)',
 } as const;
 
 export const motion = {

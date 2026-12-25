@@ -65,7 +65,7 @@ import {
 } from '@/utils/haptics';
 import { useEffectiveReducedMotion } from '@/utils/motion';
 
-const RING_SIZE = 208;
+const RING_SIZE = 220;
 const RING_STROKE = 7;
 const RING_RADIUS = (RING_SIZE - RING_STROKE) / 2;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
@@ -507,9 +507,11 @@ export default function ActiveSessionScreen() {
           <Text style={typography.caption}>
             {isPaused ? 'Session paused' : 'Focusing together'}
           </Text>
-          <Text style={styles.plannedBadge}>
-            {Math.round(totalDurationMs / 60_000)}m window
-          </Text>
+          <View style={styles.plannedBadge}>
+            <Text style={styles.plannedBadgeText} maxFontSizeMultiplier={1.2}>
+              {Math.round(totalDurationMs / 60_000)}m window
+            </Text>
+          </View>
         </View>
       </View>
 
@@ -537,6 +539,7 @@ export default function ActiveSessionScreen() {
           ) : null}
 
           <View style={styles.timerStageWrap}>
+            <View pointerEvents="none" style={styles.mascotWell} />
             <Svg
               width={RING_SIZE}
               height={RING_SIZE}
@@ -555,7 +558,7 @@ export default function ActiveSessionScreen() {
                 cx={RING_SIZE / 2}
                 cy={RING_SIZE / 2}
                 r={RING_RADIUS}
-                stroke={colors.sageAccent}
+                stroke={colors.sageCta}
                 strokeWidth={RING_STROKE}
                 strokeLinecap="round"
                 strokeDasharray={RING_CIRCUMFERENCE}
@@ -589,7 +592,7 @@ export default function ActiveSessionScreen() {
             <Text style={typography.caption}>
               {rawStep ? 'Active micro-step' : 'Focusing on'}
             </Text>
-            <Text style={typography.cardTitle}>{rawStep || sessionTitle}</Text>
+            <Text style={styles.focusStepText}>{rawStep || sessionTitle}</Text>
             {rawStep && rawTask ? (
               <Text style={typography.caption}>Task: {rawTask}</Text>
             ) : null}
@@ -634,34 +637,37 @@ export default function ActiveSessionScreen() {
                       pressed ? styles.pillPressed : null,
                     ]}
                   >
-                    {option.id === 'none' ? (
-                      <VolumeX
-                        size={15}
-                        color={isSelected ? colors.textOnSage : colors.textEspresso}
-                        strokeWidth={1.75}
-                      />
-                    ) : isLocked ? (
-                      <Lock
-                        size={14}
-                        color={colors.textCocoa}
-                        strokeWidth={1.85}
-                      />
-                    ) : (
-                      <Volume2
-                        size={15}
-                        color={isSelected ? colors.textOnSage : colors.textEspresso}
-                        strokeWidth={1.75}
-                      />
-                    )}
-                    <Text
-                      style={[
-                        styles.soundLabel,
-                        isSelected ? styles.soundLabelActive : null,
-                      ]}
-                      maxFontSizeMultiplier={1.25}
-                    >
-                      {option.label}
-                    </Text>
+                    <View style={styles.soundPillLead}>
+                      {option.id === 'none' ? (
+                        <VolumeX
+                          size={15}
+                          color={isSelected ? colors.textOnSage : colors.textEspresso}
+                          strokeWidth={1.75}
+                        />
+                      ) : isLocked ? (
+                        <Lock
+                          size={14}
+                          color={colors.textCocoa}
+                          strokeWidth={1.85}
+                        />
+                      ) : (
+                        <Volume2
+                          size={15}
+                          color={isSelected ? colors.textOnSage : colors.textEspresso}
+                          strokeWidth={1.75}
+                        />
+                      )}
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          styles.soundLabel,
+                          isSelected ? styles.soundLabelActive : null,
+                        ]}
+                        maxFontSizeMultiplier={1.25}
+                      >
+                        {option.label}
+                      </Text>
+                    </View>
                     {isLocked ? (
                       <View style={styles.proLockTag}>
                         <Text style={styles.proLockText} maxFontSizeMultiplier={1.15}>
@@ -874,13 +880,16 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   plannedBadge: {
-    ...typography.caption,
-    color: colors.textEspresso,
     backgroundColor: colors.surfaceSand,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
     paddingHorizontal: spacing.md,
     paddingVertical: 6,
     borderRadius: radii.pill,
-    overflow: 'hidden',
+  },
+  plannedBadgeText: {
+    ...typography.caption,
+    color: colors.textEspresso,
     fontVariant: ['tabular-nums'],
   },
   scrollView: {
@@ -891,13 +900,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingTop: spacing.xs,
-    paddingBottom: spacing.base,
+    paddingBottom: spacing.lg,
   },
   contentColumn: {
     width: '100%',
     maxWidth: layout.maxContentWidth,
     alignItems: 'center',
-    gap: spacing.md,
+    gap: spacing.base,
   },
   parkedToast: {
     flexDirection: 'row',
@@ -911,6 +920,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     paddingLeft: spacing.sm,
     paddingRight: spacing.base,
+    boxShadow: shadows.elevated,
   },
   parkedToastText: {
     ...typography.caption,
@@ -924,6 +934,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     position: 'relative',
   },
+  mascotWell: {
+    position: 'absolute',
+    width: RING_SIZE - 22,
+    height: RING_SIZE - 22,
+    borderRadius: radii.pill,
+    backgroundColor: colors.mascotStage,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+  },
   svgRing: {
     position: 'absolute',
     top: 0,
@@ -931,7 +950,8 @@ const styles = StyleSheet.create({
   },
   clockBlock: {
     alignItems: 'center',
-    gap: spacing.xs,
+    gap: spacing.xs + 2,
+    marginTop: 2,
     paddingHorizontal: spacing.sm,
   },
   centeredText: {
@@ -951,9 +971,16 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: radii.card,
     borderCurve: 'continuous',
-    paddingHorizontal: spacing.base,
-    paddingVertical: spacing.md,
-    gap: spacing.xs,
+    paddingHorizontal: spacing.gutter,
+    paddingVertical: spacing.base,
+    gap: spacing.xs + 1,
+    boxShadow: shadows.elevated,
+  },
+  focusStepText: {
+    ...typography.cardTitle,
+    fontSize: 17,
+    lineHeight: 23,
+    color: colors.textEspresso,
   },
   soundSection: {
     width: '100%',
@@ -969,10 +996,10 @@ const styles = StyleSheet.create({
   soundRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: spacing.sm,
+    gap: spacing.sm + 2,
   },
   soundPill: {
-    flexBasis: '48%',
+    flexBasis: '47%',
     flexGrow: 1,
     minHeight: layout.minTouchTarget,
     borderRadius: radii.pill,
@@ -981,9 +1008,16 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'space-between',
     gap: 6,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.md + 2,
+  },
+  soundPillLead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 1,
+    minWidth: 0,
   },
   soundPillActive: {
     backgroundColor: colors.sageCta,
@@ -996,28 +1030,29 @@ const styles = StyleSheet.create({
     ...typography.caption,
     fontSize: 13,
     color: colors.textEspresso,
+    flexShrink: 1,
   },
   soundLabelActive: {
     color: colors.textOnSage,
   },
   proLockTag: {
-    backgroundColor: colors.surfacePaper,
-    borderColor: colors.borderLinen,
-    borderWidth: 1,
+    backgroundColor: colors.terracotta,
     borderRadius: radii.pill,
-    paddingHorizontal: 6,
-    paddingVertical: 1,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    flexShrink: 0,
   },
   proLockText: {
     ...typography.caption,
     fontSize: 11,
     lineHeight: 14,
-    color: colors.textCocoa,
+    color: colors.textOnTerracotta,
   },
   helperNotice: {
     ...typography.caption,
     color: colors.textCocoa,
     textAlign: 'center',
+    paddingHorizontal: spacing.md,
   },
   footer: {
     paddingTop: spacing.sm + 2,
@@ -1039,7 +1074,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   primaryButton: {
-    minHeight: 52,
+    minHeight: 54,
     borderRadius: radii.pill,
     backgroundColor: colors.sageCta,
     alignItems: 'center',
@@ -1052,7 +1087,7 @@ const styles = StyleSheet.create({
   secondaryButton: {
     minHeight: layout.minTouchTarget,
     borderRadius: radii.pill,
-    backgroundColor: colors.surfacePaper,
+    backgroundColor: colors.surfaceSand,
     borderColor: colors.borderLinen,
     borderWidth: 1,
     flexDirection: 'row',
@@ -1062,7 +1097,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.base,
   },
   secondaryButtonPressed: {
-    backgroundColor: colors.surfaceSand,
+    backgroundColor: colors.borderLinen,
   },
   secondaryButtonText: {
     ...typography.button,
@@ -1090,7 +1125,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: layout.screenGutter,
   },
   modalBackdrop: {
-    backgroundColor: 'rgba(46, 38, 32, 0.36)',
+    backgroundColor: 'rgba(46, 38, 32, 0.40)',
   },
   modalSheet: {
     width: '100%',
@@ -1129,7 +1164,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.canvas,
     borderColor: colors.sageCta,
     borderWidth: 1.5,
-    borderRadius: radii.card,
+    borderRadius: radii.input,
     borderCurve: 'continuous',
     paddingHorizontal: spacing.base,
     paddingVertical: spacing.md,
