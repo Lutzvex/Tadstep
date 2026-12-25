@@ -21,7 +21,7 @@ export function ClosingMascotSummary() {
 
   return (
     <div className="flex flex-col items-center">
-      <div className="relative h-32 w-32 overflow-hidden rounded-card border border-border bg-cream sm:h-40 sm:w-40">
+      <div className="relative h-44 w-44 overflow-hidden rounded-card border border-border bg-cream sm:h-52 sm:w-52">
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={activeMascot.id}
@@ -36,7 +36,7 @@ export function ClosingMascotSummary() {
               alt={activeMascot.imageAlt}
               width={1024}
               height={1024}
-              sizes="(max-width: 640px) 128px, 160px"
+              sizes="(max-width: 640px) 176px, 208px"
               className="h-full w-full object-cover object-center"
             />
           </motion.div>

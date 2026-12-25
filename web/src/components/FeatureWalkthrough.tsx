@@ -133,7 +133,7 @@ function FeatureStageContent({
           </span>
         </div>
 
-        <h3 className="mt-3 font-display text-2xl font-medium leading-[1.2] tracking-[-0.015em] text-ink sm:text-[1.75rem]">
+        <h3 className="mt-3 font-display text-2xl font-semibold leading-[1.2] tracking-[-0.015em] text-ink sm:text-[1.75rem]">
           {chapter.title}
         </h3>
         <p className="mt-2.5 text-sm leading-[1.65] text-ink-muted sm:text-base">
@@ -143,53 +143,68 @@ function FeatureStageContent({
 
       {/* Chapter 01: 1-Tap Daily Energy Check-In */}
       {chapter.id === "energy-checkin" ? (
-        <div className="rounded-card border border-border bg-canvas p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm font-semibold text-ink">
-              How is your energy right now?
-            </p>
-            <span className="inline-flex items-center rounded-full bg-terracotta px-3 py-1 text-xs font-semibold text-ink">
-              +2 Acorns daily
-            </span>
-          </div>
+        <div className="rounded-card border border-border bg-surface p-5">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+            <div className="relative h-36 w-full shrink-0 overflow-hidden rounded-input border border-border bg-cream sm:h-28 sm:w-32">
+              <Image
+                src={mascot.imageSrc}
+                alt={mascot.imageAlt}
+                width={320}
+                height={280}
+                sizes="(max-width: 640px) 84vw, 128px"
+                className="h-full w-full object-cover object-center"
+              />
+            </div>
 
-          <div
-            role="group"
-            aria-label="Preview energy check-in options"
-            className="mt-4 grid grid-cols-3 gap-2.5"
-          >
-            {hero.energyPresets.map((preset) => {
-              const selected = preset.id === energyId;
-              return (
-                <button
-                  key={preset.id}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => onSelectEnergy(preset.id)}
-                  className={`t-press inline-flex min-h-12 flex-col items-center justify-center rounded-full px-3 py-2 text-center ${
-                    selected
-                      ? "bg-sage-cta text-surface"
-                      : "border border-border bg-surface-warm text-ink hover:border-sage"
-                  }`}
-                >
-                  <span className="text-sm font-semibold leading-tight">
-                    {preset.label}
-                  </span>
-                  <span
-                    className={`text-xs tabular-nums ${
-                      selected ? "text-surface/90" : "text-ink-muted"
-                    }`}
-                  >
-                    {preset.minutes} min
-                  </span>
-                </button>
-              );
-            })}
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-semibold text-ink">
+                  How is your energy right now?
+                </p>
+                <span className="inline-flex items-center rounded-full bg-terracotta px-3 py-1 text-xs font-semibold text-ink">
+                  +2 Acorns daily
+                </span>
+              </div>
+
+              <div
+                role="group"
+                aria-label="Preview energy check-in options"
+                className="mt-3 grid grid-cols-3 gap-2"
+              >
+                {hero.energyPresets.map((preset) => {
+                  const selected = preset.id === energyId;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => onSelectEnergy(preset.id)}
+                      className={`t-press inline-flex min-h-12 flex-col items-center justify-center rounded-full px-2.5 py-1.5 text-center ${
+                        selected
+                          ? "bg-sage-cta text-surface"
+                          : "border border-border bg-tint text-ink hover:border-sage"
+                      }`}
+                    >
+                      <span className="text-xs font-semibold leading-tight sm:text-sm">
+                        {preset.label}
+                      </span>
+                      <span
+                        className={`text-[11px] tabular-nums ${
+                          selected ? "text-surface/90" : "text-ink-muted"
+                        }`}
+                      >
+                        {preset.minutes} min
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
 
           <div
             aria-live="polite"
-            className="mt-4 rounded-input border border-border bg-surface px-4 py-3"
+            className="mt-4 rounded-input border border-border bg-tint px-4 py-3"
           >
             <p className="text-sm font-semibold text-ink">
               Suggested start: {activeEnergy.minutes} minutes with {mascot.name}
@@ -239,7 +254,7 @@ function FeatureStageContent({
                     type="button"
                     aria-pressed={checked}
                     onClick={() => onToggleStep(step.id)}
-                    className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-canvas/70"
+                    className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-tint"
                   >
                     <span className="flex min-w-0 items-center gap-3">
                       <span
@@ -283,26 +298,25 @@ function FeatureStageContent({
 
       {/* Chapter 03: Camera-Off Body Doubling */}
       {chapter.id === "body-doubling" ? (
-        <div className="rounded-card border border-border bg-canvas p-5">
-          <div className="flex items-center gap-4">
-            <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-border bg-cream">
-              <Image
-                src={mascot.imageSrc}
-                alt={mascot.imageAlt}
-                width={128}
-                height={128}
-                sizes="64px"
-                className="h-full w-full object-cover object-center"
-              />
-            </div>
-            <div className="min-w-0">
-              <p className="font-display text-lg font-medium text-ink">
-                {mascot.name} is sitting beside you
-              </p>
-              <p className="mt-0.5 text-sm text-ink-muted">
-                Camera off, {duration.replace("m", "")}-minute quiet focus block
-              </p>
-            </div>
+        <div className="rounded-card border border-border bg-surface p-5">
+          <div className="relative aspect-[16/9] w-full overflow-hidden rounded-input border border-border bg-cream">
+            <Image
+              src={mascot.imageSrc}
+              alt={mascot.imageAlt}
+              width={640}
+              height={360}
+              sizes="(max-width: 1024px) 88vw, 520px"
+              className="h-full w-full object-cover object-center"
+            />
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+            <p className="font-display text-lg font-semibold text-ink">
+              {mascot.name} is sitting beside you
+            </p>
+            <p className="text-sm text-ink-muted">
+              Camera off, {duration.replace("m", "")}-minute quiet focus block
+            </p>
           </div>
 
           <div
@@ -321,7 +335,7 @@ function FeatureStageContent({
                   className={`t-press inline-flex min-h-11 items-center justify-center rounded-full text-sm font-semibold tabular-nums ${
                     selected
                       ? "bg-sage-cta text-surface"
-                      : "border border-border bg-surface-warm text-ink hover:border-sage"
+                      : "border border-border bg-tint text-ink hover:border-sage"
                   }`}
                 >
                   {item}
@@ -334,26 +348,45 @@ function FeatureStageContent({
 
       {/* Chapter 04: Cozy Room Sanctuary */}
       {chapter.id === "cozy-room" ? (
-        <div className="rounded-card border border-border bg-canvas p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="inline-flex items-center rounded-full bg-terracotta px-2.5 py-1 text-xs font-semibold text-ink">
-                Lv 3
-              </span>
-              <span className="text-sm font-semibold text-ink">
-                Cozy Sidekick at {mascot.name}&apos;s desk
-              </span>
+        <div className="rounded-card border border-border bg-surface p-5">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+            <div className="relative h-40 w-full shrink-0 overflow-hidden rounded-input border border-border bg-cream sm:h-32 sm:w-36">
+              <Image
+                src={mascot.imageSrc}
+                alt={mascot.imageAlt}
+                width={360}
+                height={320}
+                sizes="(max-width: 640px) 84vw, 144px"
+                className="h-full w-full object-cover object-center"
+              />
             </div>
-            <span className="text-xs font-semibold tabular-nums text-sage-cta">
-              75 / 100 Bond XP
-            </span>
-          </div>
 
-          <div
-            className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-surface-warm"
-            aria-hidden="true"
-          >
-            <div className="h-full w-3/4 rounded-full bg-sage-cta" />
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex items-center rounded-full bg-terracotta px-2.5 py-1 text-xs font-semibold text-ink">
+                    Lv 3
+                  </span>
+                  <span className="text-sm font-semibold text-ink">
+                    Cozy Sidekick at {mascot.name}&apos;s desk
+                  </span>
+                </div>
+                <span className="text-xs font-semibold tabular-nums text-sage-cta">
+                  75 / 100 Bond XP
+                </span>
+              </div>
+
+              <div
+                className="mt-2.5 h-2.5 w-full overflow-hidden rounded-full bg-surface-warm"
+                aria-hidden="true"
+              >
+                <div className="h-full w-3/4 rounded-full bg-sage-cta" />
+              </div>
+
+              <p className="mt-3 text-xs text-ink-muted tabular-nums">
+                142 minutes focused together, {equippedDecorIds.length} items on desk, zero streaks
+              </p>
+            </div>
           </div>
 
           <p className="mt-4 text-xs font-semibold text-ink-muted">
@@ -371,7 +404,7 @@ function FeatureStageContent({
                   onClick={() => onToggleDecor(item.id)}
                   className={`t-press flex min-h-11 items-center justify-between gap-2 rounded-input px-3.5 py-2 text-left text-xs font-semibold ${
                     equipped
-                      ? "border border-sage bg-surface text-ink"
+                      ? "border border-sage bg-tint text-ink"
                       : "border border-border bg-surface-warm text-ink-muted hover:border-sage hover:text-ink"
                   }`}
                 >
@@ -380,7 +413,7 @@ function FeatureStageContent({
                     className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${
                       equipped
                         ? "bg-sage-cta text-surface"
-                        : "bg-canvas text-ink-muted"
+                        : "bg-surface text-ink-muted"
                     }`}
                   >
                     {equipped ? "On desk" : item.cost}
@@ -389,16 +422,12 @@ function FeatureStageContent({
               );
             })}
           </div>
-
-          <p className="mt-3 text-xs text-ink-muted tabular-nums">
-            142 minutes focused together, {equippedDecorIds.length} items on desk, zero streaks
-          </p>
         </div>
       ) : null}
 
       {/* Chapter 05: Home Screen Desk Buddy Widget */}
       {chapter.id === "desk-widget" ? (
-        <div className="rounded-card border border-border bg-canvas p-5">
+        <div className="rounded-card border border-border bg-surface p-5">
           <div
             role="group"
             aria-label="Preview Desk Buddy widget mood"
@@ -415,7 +444,7 @@ function FeatureStageContent({
                   className={`t-press inline-flex min-h-11 items-center rounded-full px-4 text-xs font-semibold ${
                     selected
                       ? "bg-sage-cta text-surface"
-                      : "border border-border bg-surface-warm text-ink hover:border-sage"
+                      : "border border-border bg-tint text-ink hover:border-sage"
                   }`}
                 >
                   {mood.label}
@@ -426,30 +455,30 @@ function FeatureStageContent({
 
           <div
             aria-live="polite"
-            className="mt-4 flex flex-col items-start justify-between gap-4 rounded-card border border-border bg-surface p-4 sm:flex-row sm:items-center"
+            className="mt-4 flex flex-col gap-4 rounded-card border border-border bg-tint p-4 sm:flex-row sm:items-center sm:justify-between"
           >
-            <div className="flex items-center gap-3.5">
-              <div className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl border border-border bg-cream">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
+              <div className="h-32 w-full shrink-0 overflow-hidden rounded-input border border-border bg-cream sm:h-24 sm:w-28">
                 <Image
                   src={mascot.imageSrc}
                   alt={mascot.imageAlt}
-                  width={112}
-                  height={112}
-                  sizes="56px"
+                  width={280}
+                  height={240}
+                  sizes="(max-width: 640px) 84vw, 112px"
                   className="h-full w-full object-cover object-center"
                 />
               </div>
               <div className="min-w-0">
-                <p className="font-display text-base font-medium text-ink">
+                <p className="font-display text-lg font-semibold text-ink">
                   {activeMood.headline}
                 </p>
-                <p className="mt-0.5 text-xs leading-relaxed text-ink-muted">
+                <p className="mt-1 text-xs leading-relaxed text-ink-muted sm:text-sm">
                   {activeMood.caption}
                 </p>
               </div>
             </div>
 
-            <span className="shrink-0 rounded-full bg-sage-cta px-3.5 py-2 text-xs font-semibold text-surface">
+            <span className="shrink-0 self-start rounded-full bg-sage-cta px-4 py-2 text-xs font-semibold text-surface sm:self-center">
               Start 5 min
             </span>
           </div>
@@ -503,7 +532,7 @@ function FeatureStageContent({
             })}
           </div>
 
-          <div className="mt-4 flex flex-col items-start justify-between gap-3 rounded-input border border-border bg-surface px-4 py-3 sm:flex-row sm:items-center">
+          <div className="mt-4 flex flex-col items-start justify-between gap-3 rounded-input border border-border bg-tint px-4 py-3 sm:flex-row sm:items-center">
             <div className="min-w-0">
               <p className="text-xs font-semibold text-ink-muted">
                 Distraction Parking Lot
@@ -676,7 +705,7 @@ export function FeatureWalkthrough() {
 
               {/* Inline preview on phones and tablets (< 1024px) */}
               {isActive ? (
-                <div className="surface-tier-2 mb-5 rounded-composer border border-border bg-surface p-5 lg:hidden">
+                <div className="surface-tier-2 mb-5 rounded-composer border border-border bg-tint p-5 lg:hidden">
                   <FeatureStageContent
                     chapter={chapter}
                     {...sharedStageProps}
@@ -688,12 +717,12 @@ export function FeatureWalkthrough() {
         })}
       </div>
 
-      {/* Right column: Sole Tier 2 elevated Live Interactive Stage on desktop */}
+      {/* Right column: Tactile warm interactive stage on desktop */}
       <div
         id="feature-walkthrough-stage"
         role="tabpanel"
         aria-labelledby={`feature-tab-${activeChapter.id}`}
-        className="surface-tier-2 hidden rounded-composer border border-border bg-surface p-8 lg:sticky lg:top-24 lg:col-span-7 lg:block"
+        className="surface-tier-2 hidden rounded-composer border border-border bg-tint p-8 lg:sticky lg:top-24 lg:col-span-7 lg:block"
       >
         <FeatureStageContent chapter={activeChapter} {...sharedStageProps} />
       </div>

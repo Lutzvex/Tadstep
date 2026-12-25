@@ -173,8 +173,8 @@ export function WaitlistForm({
                 ref={inputShellRef}
                 className={`t-input flex min-h-13 flex-1 items-center rounded-input border border-border px-4 focus-within:border-sage-cta focus-within:ring-2 focus-within:ring-ink focus-within:ring-offset-2 ${
                   isClosing
-                    ? "bg-canvas focus-within:ring-offset-surface"
-                    : "bg-surface focus-within:ring-offset-canvas"
+                    ? "bg-surface focus-within:ring-offset-tint"
+                    : "bg-tint focus-within:ring-offset-canvas"
                 } ${errorMessage ? "is-error" : ""} ${
                   isShaking ? "is-shaking" : ""
                 }`}

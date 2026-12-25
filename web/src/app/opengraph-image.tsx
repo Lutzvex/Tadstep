@@ -6,7 +6,7 @@ import { landingCopy } from "@/content/landingCopy";
 
 // Next.js 16 with cacheComponents runs on the Node.js runtime by default and disallows exporting `runtime`.
 export const alt =
-  "Tadstep: camera-off ADHD body doubling and 2-minute focus companion with Hazel";
+  "Tadstep: ADHD body doubling with Hazel on your phone";
 export const size = {
   width: 1200,
   height: 630,
@@ -33,10 +33,10 @@ export default function OpenGraphImage() {
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
-          backgroundColor: "#FAF6F0",
+          backgroundColor: "#FFFFFF",
           color: "#2E2620",
-          padding: "52px 60px",
-          fontFamily: "Georgia, serif",
+          padding: "48px 56px",
+          fontFamily: "sans-serif",
         }}
       >
         {/* Top brand bar */}
@@ -47,7 +47,7 @@ export default function OpenGraphImage() {
             justifyContent: "space-between",
             width: "100%",
             borderBottom: "1px solid #E8DFD3",
-            paddingBottom: "22px",
+            paddingBottom: "20px",
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
@@ -61,7 +61,7 @@ export default function OpenGraphImage() {
             <span
               style={{
                 fontSize: "34px",
-                fontWeight: 600,
+                fontWeight: 700,
                 letterSpacing: "-0.02em",
                 color: "#2E2620",
               }}
@@ -72,7 +72,6 @@ export default function OpenGraphImage() {
 
           <span
             style={{
-              fontFamily: "sans-serif",
               fontSize: "18px",
               fontWeight: 600,
               color: "#6B5E54",
@@ -82,7 +81,7 @@ export default function OpenGraphImage() {
           </span>
         </div>
 
-        {/* Main 2-column warm editorial content */}
+        {/* Main 2-column crisp white + warm Hazel showcase */}
         <div
           style={{
             display: "flex",
@@ -90,8 +89,8 @@ export default function OpenGraphImage() {
             justifyContent: "space-between",
             gap: "44px",
             flex: 1,
-            paddingTop: "28px",
-            paddingBottom: "24px",
+            paddingTop: "24px",
+            paddingBottom: "20px",
           }}
         >
           <div
@@ -99,15 +98,15 @@ export default function OpenGraphImage() {
               display: "flex",
               flexDirection: "column",
               flex: 1,
-              gap: "20px",
+              gap: "18px",
             }}
           >
             <div
               style={{
                 display: "flex",
-                fontSize: "52px",
-                fontWeight: 600,
-                lineHeight: 1.1,
+                fontSize: "54px",
+                fontWeight: 700,
+                lineHeight: 1.08,
                 letterSpacing: "-0.025em",
                 color: "#2E2620",
               }}
@@ -118,47 +117,43 @@ export default function OpenGraphImage() {
             <div
               style={{
                 display: "flex",
-                fontFamily: "sans-serif",
                 fontSize: "22px",
                 lineHeight: 1.5,
                 color: "#6B5E54",
               }}
             >
-              Tiny 2-minute starts and camera-off body doubling beside Hazel or
-              Bara, built for ADHD brains.
+              {landingCopy.hero.subheadline}
             </div>
           </div>
 
-          {/* Tier 2 Warm Paper Hazel card */}
+          {/* Large warm Hazel artwork card */}
           <div
             style={{
               display: "flex",
               flexDirection: "column",
               alignItems: "center",
-              width: "340px",
-              backgroundColor: "#FFFFFF",
+              width: "380px",
+              backgroundColor: "#FAF6F0",
               border: "1px solid #E8DFD3",
               borderRadius: "28px",
-              padding: "22px",
-              boxShadow: "0 10px 24px rgba(46, 38, 32, 0.08)",
+              padding: "18px",
             }}
           >
             <div
               style={{
                 display: "flex",
-                width: "260px",
-                height: "240px",
+                width: "344px",
+                height: "286px",
                 borderRadius: "20px",
                 overflow: "hidden",
                 backgroundColor: "#F9F5EA",
-                border: "1px solid #E8DFD3",
               }}
             >
               <img
                 src={hazelDataUri}
                 alt="Hazel the Squirrel at a wooden desk"
-                width={260}
-                height={240}
+                width={344}
+                height={286}
                 style={{ objectFit: "cover" }}
               />
             </div>
@@ -166,16 +161,18 @@ export default function OpenGraphImage() {
             <div
               style={{
                 display: "flex",
-                flexDirection: "column",
                 alignItems: "center",
-                marginTop: "16px",
-                gap: "4px",
+                justifyContent: "space-between",
+                width: "100%",
+                marginTop: "14px",
+                paddingLeft: "6px",
+                paddingRight: "6px",
               }}
             >
               <span
                 style={{
-                  fontSize: "22px",
-                  fontWeight: 600,
+                  fontSize: "20px",
+                  fontWeight: 700,
                   color: "#2E2620",
                 }}
               >
@@ -183,12 +180,12 @@ export default function OpenGraphImage() {
               </span>
               <span
                 style={{
-                  fontFamily: "sans-serif",
                   fontSize: "15px",
-                  color: "#6B5E54",
+                  fontWeight: 600,
+                  color: "#4B6E56",
                 }}
               >
-                2m, 15m, or 25m quiet focus
+                2m, 15m, or 25m
               </span>
             </div>
           </div>
@@ -201,7 +198,6 @@ export default function OpenGraphImage() {
             alignItems: "center",
             justifyContent: "space-between",
             width: "100%",
-            fontFamily: "sans-serif",
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
@@ -214,7 +210,7 @@ export default function OpenGraphImage() {
                 borderRadius: "999px",
                 padding: "10px 22px",
                 fontSize: "18px",
-                fontWeight: 600,
+                fontWeight: 700,
               }}
             >
               14-day free trial

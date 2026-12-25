@@ -7,13 +7,13 @@ export function MascotVoteSection() {
   return (
     <section
       id="mascot-vote"
-      className="border-t border-border bg-canvas py-14 sm:py-20 lg:py-24"
+      className="border-y border-border bg-tint py-14 sm:py-20 lg:py-24"
     >
       <div className="mx-auto max-w-6xl px-5 sm:px-8 lg:px-10">
         {/* Asymmetric editorial pull-quote layout (breaks 3-equal-cards template) */}
         <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12 lg:gap-12">
           <div className="lg:col-span-5">
-            <h2 className="font-display text-[clamp(1.75rem,3vw,2.35rem)] font-medium leading-[1.15] tracking-[-0.02em] text-ink">
+            <h2 className="font-display text-[clamp(1.75rem,3vw,2.35rem)] font-semibold leading-[1.15] tracking-[-0.02em] text-ink">
               {relatabilityAndVote.relatabilityHeading}
             </h2>
 
@@ -40,7 +40,7 @@ export function MascotVoteSection() {
 
         <div className="mt-16 border-t border-border pt-14 sm:mt-20 sm:pt-16">
           <div className="max-w-2xl">
-            <h2 className="font-display text-[clamp(1.75rem,3vw,2.5rem)] font-medium leading-[1.15] tracking-[-0.02em] text-ink">
+            <h2 className="font-display text-[clamp(1.75rem,3vw,2.5rem)] font-semibold leading-[1.15] tracking-[-0.02em] text-ink">
               {relatabilityAndVote.voteHeading}
             </h2>
             <p className="mt-3 text-base leading-[1.65] text-ink-muted">

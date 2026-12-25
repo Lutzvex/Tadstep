@@ -3,8 +3,9 @@
 :root {
   color-scheme: light;
 
-  /* Warm Cozy Minimalism palette (aligned 1:1 with mobile tokens.ts) */
-  --tadstep-canvas: #faf6f0;
+  /* Crisp white canvas with Tadstep warm tinted bands & WCAG AA accents */
+  --tadstep-canvas: #ffffff;
+  --tadstep-tint: #faf6f0;
   --tadstep-cream: #f9f5ea;
   --tadstep-surface: #ffffff;
   --tadstep-surface-warm: #f3ece1;
@@ -80,6 +81,7 @@
 
 @theme inline {
   --color-canvas: var(--tadstep-canvas);
+  --color-tint: var(--tadstep-tint);
   --color-cream: var(--tadstep-cream);
   --color-surface: var(--tadstep-surface);
   --color-surface-warm: var(--tadstep-surface-warm);
@@ -92,8 +94,7 @@
   --color-terracotta: var(--tadstep-terracotta);
   --color-error: var(--tadstep-error);
 
-  --font-display: var(--font-fraunces), Georgia, serif;
-  --font-serif: var(--font-fraunces), Georgia, serif;
+  --font-display: var(--font-fredoka), ui-rounded, system-ui, sans-serif;
   --font-sans: var(--font-plus-jakarta-sans), ui-sans-serif, system-ui, sans-serif;
 
   --radius-input: var(--tadstep-radius-input);

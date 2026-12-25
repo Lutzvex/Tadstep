@@ -11,11 +11,11 @@ export function ClosingCtaSection() {
     <>
       <section className="bg-canvas pb-14 sm:pb-20">
         <div className="mx-auto max-w-5xl px-5 sm:px-8 lg:px-10">
-          {/* Sole Tier 2 Elevated Paper focal card in the closing band */}
-          <div className="surface-tier-2 rounded-panel border border-border bg-surface px-6 py-10 text-center sm:px-12 sm:py-14 lg:py-16">
+          {/* Tactile warm closing waitlist panel on crisp white ground */}
+          <div className="surface-tier-2 rounded-panel border border-border bg-tint px-6 py-10 text-center sm:px-12 sm:py-14 lg:py-16">
             <ClosingMascotSummary />
 
-            <h2 className="mx-auto mt-6 max-w-[18ch] font-display text-[clamp(1.75rem,3.2vw,2.625rem)] font-medium leading-[1.12] tracking-[-0.02em] text-ink">
+            <h2 className="mx-auto mt-6 max-w-[18ch] font-display text-[clamp(1.75rem,3.2vw,2.625rem)] font-semibold leading-[1.12] tracking-[-0.02em] text-ink">
               {closingAndFooter.heading}
             </h2>
 

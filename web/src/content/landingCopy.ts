@@ -77,9 +77,9 @@ export const landingCopy = {
   },
 
   hero: {
-    headline: "A quiet desk companion for 2-minute ADHD starts.",
+    headline: "ADHD body doubling with Hazel on your phone.",
     subheadline:
-      "Split heavy chores into three editable micro-steps, pick Hazel or Bara for camera-off body doubling, and earn cozy room decor for every minute you show up.",
+      "Split heavy chores into three 2-minute steps, work with your camera off, and earn Cozy Room decor for every minute you show up.",
     emailLabel: "Email address for early access",
     emailPlaceholder: "you@example.com",
     ctaLabel: "Join Early Access",
@@ -253,30 +253,28 @@ export const landingCopy = {
   pricingAndFaq: {
     pricingId: "pricing",
     faqId: "faq",
-    heading: "Honest pricing. Zero surprise charges.",
-    subheadline:
-      "Joining the waitlist is free today. Billing starts only after you download the app and finish your 14-day trial.",
+    heading: "Plans & pricing",
     trialTimeline: [
       {
         step: "1",
         dayLabel: "Today",
-        title: "Full Pro access unlocked",
+        title: "Full Pro unlocked",
         description:
-          "Try Cozy Room items, guided routines, and extra focus soundscapes with US$0 due today.",
+          "Explore Cozy Room decor, guided routines, and all soundscapes for US$0 today.",
       },
       {
         step: "2",
         dayLabel: "Day 12",
-        title: "Friendly reminder before billing",
+        title: "Reminder before billing",
         description:
-          "Tadstep sends a calm reminder two days before your trial ends so nothing catches you off guard.",
+          "Get a gentle notice two days before your trial ends.",
       },
       {
         step: "3",
         dayLabel: "Day 14",
-        title: "Your chosen plan begins",
+        title: "Plan begins",
         description:
-          "Continue on US$29.99/year or US$4.99/month, or cancel before Day 14 in one tap with zero fees.",
+          "Keep going or cancel beforehand in one tap via Google Play or the App Store.",
       },
     ] satisfies readonly TrialTimelineStep[],
     plans: [
@@ -285,7 +283,7 @@ export const landingCopy = {
         name: "Monthly",
         price: "US$4.99",
         cadence: "/month",
-        note: "Flexible month-to-month after your 14-day free trial. Cancel anytime through Google Play or App Store.",
+        note: "Billed monthly. Switch or cancel anytime through Google Play or the App Store.",
         featured: false,
       },
       {
@@ -295,7 +293,7 @@ export const landingCopy = {
         price: "US$29.99",
         cadence: "/year",
         comparisonPrice: "US$59.88/yr billed monthly",
-        note: "About US$2.50/month after your 14-day free trial, with full Cozy Room decor and soundscape access.",
+        note: "Billed once a year at about US$2.50/month. Includes full Cozy Room decor and soundscapes.",
         featured: true,
       },
     ] satisfies readonly PricingPlanItem[],

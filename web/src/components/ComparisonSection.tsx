@@ -5,10 +5,10 @@ export function ComparisonSection() {
   const { comparison } = landingCopy;
 
   return (
-    <section className="bg-canvas py-14 sm:py-20 lg:py-24">
+    <section className="border-y border-border bg-tint py-14 sm:py-20 lg:py-24">
       <div className="mx-auto max-w-6xl px-5 sm:px-8 lg:px-10">
         <div className="mx-auto max-w-2xl text-center">
-          <h2 className="font-display text-[clamp(1.75rem,3vw,2.5rem)] font-medium leading-[1.15] tracking-[-0.02em] text-ink">
+          <h2 className="font-display text-[clamp(1.75rem,3vw,2.5rem)] font-semibold leading-[1.15] tracking-[-0.02em] text-ink">
             {comparison.heading}
           </h2>
         </div>

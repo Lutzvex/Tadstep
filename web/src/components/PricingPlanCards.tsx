@@ -28,7 +28,7 @@ export function PricingPlanCards() {
             className={`group relative flex h-full w-full flex-col justify-between rounded-composer p-7 text-left transition-colors sm:p-8 ${
               isElevated
                 ? "surface-tier-2 border-2 border-sage-cta bg-surface"
-                : "border border-border bg-surface-warm hover:border-sage"
+                : "border border-border bg-tint hover:border-sage"
             }`}
           >
             <div>
