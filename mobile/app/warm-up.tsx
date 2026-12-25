@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { useRouter } from 'expo-router';
 import {
   Check,
   Cloud,
@@ -109,11 +109,11 @@ function pickRandomForestKind(): ForestItemKind {
   return FOREST_ITEMS[index]?.kind ?? 'acorn';
 }
 
-function generateInitialQueue(nextUid: () => number): SortQueueItem[] {
+function generateInitialQueue(startUid: number): SortQueueItem[] {
   return [
-    { uid: nextUid(), kind: pickRandomForestKind() },
-    { uid: nextUid(), kind: pickRandomForestKind() },
-    { uid: nextUid(), kind: pickRandomForestKind() },
+    { uid: startUid, kind: pickRandomForestKind() },
+    { uid: startUid + 1, kind: pickRandomForestKind() },
+    { uid: startUid + 2, kind: pickRandomForestKind() },
   ];
 }
 
@@ -162,6 +162,7 @@ function renderForestIcon(kind: ForestItemKind, size: number, color: string) {
 }
 
 export default function FocusWarmUpScreen() {
+  const router = useRouter();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const reducedMotion = useEffectiveReducedMotion();
@@ -178,7 +179,7 @@ export default function FocusWarmUpScreen() {
 
   const isMountedRef = useRef(true);
   const hasAwardedRef = useRef(false);
-  const uidCounterRef = useRef(1);
+  const uidCounterRef = useRef(4);
   const timeoutsRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
   const sortIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const sortEndsAtMsRef = useRef<number | null>(null);
@@ -198,10 +199,7 @@ export default function FocusWarmUpScreen() {
   const [sortStarted, setSortStarted] = useState(false);
   const [sortRemainingMs, setSortRemainingMs] = useState(SORT_DURATION_MS);
   const [sortQueue, setSortQueue] = useState<SortQueueItem[]>(() =>
-    generateInitialQueue(() => {
-      uidCounterRef.current += 1;
-      return uidCounterRef.current;
-    })
+    generateInitialQueue(1)
   );
   const [sortedCount, setSortedCount] = useState(0);
   const [sortStreak, setSortStreak] = useState(0);
@@ -274,7 +272,7 @@ export default function FocusWarmUpScreen() {
       return;
     }
     router.replace('/(tabs)');
-  }, [clearAllTimers, shakeX]);
+  }, [clearAllTimers, router, shakeX]);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -318,7 +316,9 @@ export default function FocusWarmUpScreen() {
     setSortedCount(0);
     setSortStreak(0);
     setSortFeedback(null);
-    setSortQueue(generateInitialQueue(nextUid));
+    const startUid = nextUid();
+    uidCounterRef.current = startUid + 2;
+    setSortQueue(generateInitialQueue(startUid));
   }, [clearAllTimers, nextUid]);
 
   const resetFirefly = useCallback(() => {

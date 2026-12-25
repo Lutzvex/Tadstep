@@ -12,7 +12,7 @@ import { router, Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { initDatabase } from '@/db/schema';
@@ -118,7 +118,9 @@ export default function RootLayout() {
           <Stack.Screen
             name="routine-runner"
             options={{
-              presentation: 'fullScreenModal',
+              headerShown: false,
+              presentation: Platform.OS === 'ios' ? 'fullScreenModal' : 'card',
+              animation: Platform.OS === 'android' ? 'slide_from_bottom' : undefined,
               gestureEnabled: false,
               contentStyle: { backgroundColor: colors.canvas },
             }}
@@ -126,7 +128,9 @@ export default function RootLayout() {
           <Stack.Screen
             name="warm-up"
             options={{
-              presentation: 'fullScreenModal',
+              headerShown: false,
+              presentation: Platform.OS === 'ios' ? 'fullScreenModal' : 'card',
+              animation: Platform.OS === 'android' ? 'slide_from_bottom' : undefined,
               gestureEnabled: false,
               contentStyle: { backgroundColor: colors.canvas },
             }}

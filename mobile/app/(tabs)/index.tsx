@@ -1,4 +1,4 @@
-import { router, useFocusEffect, useIsFocused } from 'expo-router';
+import { useFocusEffect, useIsFocused, useRouter } from 'expo-router';
 import {
   Check,
   ChevronRight,
@@ -115,6 +115,7 @@ const PETTING_LINES: readonly string[] = [
 ];
 
 export default function FocusTabScreen() {
+  const router = useRouter();
   const { width, height } = useWindowDimensions();
   const isFocused = useIsFocused();
   const reducedMotion = useEffectiveReducedMotion();
@@ -741,7 +742,7 @@ export default function FocusTabScreen() {
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Open 1-Min Warm-Up"
-                  hitSlop={8}
+                  hitSlop={layout.hitSlop}
                   onPress={handleOpenWarmUp}
                   style={({ pressed }) => [
                     styles.warmUpCompactPill,
@@ -767,7 +768,7 @@ export default function FocusTabScreen() {
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="Start 1-Min Warm-Up"
-                    hitSlop={8}
+                    hitSlop={layout.hitSlop}
                     onPress={handleOpenWarmUp}
                     style={({ pressed }) => [
                       styles.warmUpCompactPill,
@@ -805,7 +806,7 @@ export default function FocusTabScreen() {
                       key={goal.id}
                       accessibilityRole="button"
                       accessibilityLabel="Try a 1-min warm-up or routine"
-                      hitSlop={8}
+                      hitSlop={layout.hitSlop}
                       onPress={handleOpenWarmUp}
                       style={({ pressed }) => [
                         styles.tinyGoalActionRow,
