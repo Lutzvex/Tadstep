@@ -1,36 +1,9 @@
-"use client";
-
-import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { Menu, X } from "lucide-react";
 import { landingCopy } from "@/content/landingCopy";
+import { DesktopNavCta, MobileNavMenu } from "@/components/NavbarControls";
 
-interface NavbarProps {
-  onFocusWaitlist: () => void;
-}
-
-export function Navbar({ onFocusWaitlist }: NavbarProps) {
+export function Navbar() {
   const { navbar } = landingCopy;
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const menuButtonRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!mobileMenuOpen) return;
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setMobileMenuOpen(false);
-        menuButtonRef.current?.focus();
-      }
-    }
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [mobileMenuOpen]);
-
-  function handleCtaClick(event: React.MouseEvent<HTMLAnchorElement>) {
-    event.preventDefault();
-    setMobileMenuOpen(false);
-    onFocusWaitlist();
-  }
 
   return (
     <>
@@ -41,8 +14,8 @@ export function Navbar({ onFocusWaitlist }: NavbarProps) {
         Skip to main content
       </a>
 
-      <header className="sticky top-0 z-40 border-b border-border bg-canvas">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:gap-4 sm:px-8 lg:px-10">
+      <header className="sticky top-0 z-40 border-b border-border bg-canvas/95">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-5 sm:gap-4 sm:px-8 lg:px-10">
           <a
             href="#top"
             className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full text-ink sm:gap-2.5 sm:pr-2"
@@ -73,67 +46,15 @@ export function Navbar({ onFocusWaitlist }: NavbarProps) {
               ))}
             </nav>
 
-            <a
-              href={navbar.ctaHref}
-              onClick={handleCtaClick}
-              className="t-press ml-2 inline-flex min-h-11 items-center justify-center rounded-full bg-sage-cta px-5 text-sm font-semibold text-surface hover:bg-sage-cta-hover"
-            >
-              {navbar.ctaLabel}
-            </a>
+            <DesktopNavCta label={navbar.ctaLabel} href={navbar.ctaHref} />
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5 md:hidden">
-            <a
-              href={navbar.ctaHref}
-              onClick={handleCtaClick}
-              className="t-press inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full bg-sage-cta px-3.5 text-xs font-semibold text-surface hover:bg-sage-cta-hover sm:px-4 sm:text-sm"
-            >
-              {navbar.ctaLabel}
-            </a>
-
-            <button
-              ref={menuButtonRef}
-              type="button"
-              aria-expanded={mobileMenuOpen}
-              aria-controls="mobile-nav-menu"
-              onClick={() => setMobileMenuOpen((prev) => !prev)}
-              className="t-press inline-flex min-h-11 items-center gap-1 whitespace-nowrap rounded-full border border-border bg-surface px-3 text-xs font-medium text-ink hover:border-sage sm:gap-1.5 sm:px-3.5"
-            >
-              {mobileMenuOpen ? (
-                <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              ) : (
-                <Menu
-                  className="h-4 w-4"
-                  strokeWidth={1.75}
-                  aria-hidden="true"
-                />
-              )}
-              <span>{mobileMenuOpen ? "Close" : "Menu"}</span>
-            </button>
-          </div>
+          <MobileNavMenu
+            links={navbar.links}
+            ctaLabel={navbar.ctaLabel}
+            ctaHref={navbar.ctaHref}
+          />
         </div>
-
-        {mobileMenuOpen && (
-          <nav
-            id="mobile-nav-menu"
-            aria-label="Mobile navigation"
-            className="border-t border-border bg-surface px-5 py-3 md:hidden"
-          >
-            <ul className="flex flex-col gap-1">
-              {navbar.links.map((link) => (
-                <li key={link.href}>
-                  <a
-                    href={link.href}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="flex min-h-11 items-center rounded-2xl px-3 text-base font-medium text-ink hover:bg-canvas"
-                  >
-                    {link.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        )}
       </header>
     </>
   );

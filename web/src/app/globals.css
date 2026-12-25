@@ -3,8 +3,9 @@
 :root {
   color-scheme: light;
 
-  /* Warm Cozy Minimalism palette */
+  /* Warm Cozy Minimalism palette (aligned 1:1 with mobile tokens.ts) */
   --tadstep-canvas: #faf6f0;
+  --tadstep-cream: #f9f5ea;
   --tadstep-surface: #ffffff;
   --tadstep-surface-warm: #f3ece1;
   --tadstep-border: #e8dfd3;
@@ -16,9 +17,12 @@
   --tadstep-terracotta: #c97b4b;
   --tadstep-error: #a63d2f;
 
-  /* Radii tokens (24px-32px organic softness) */
+  /* Radii & elevation tokens */
+  --tadstep-radius-input: 1.25rem;
   --tadstep-radius-card: 1.5rem;
+  --tadstep-radius-composer: 1.75rem;
   --tadstep-radius-panel: 2rem;
+  --tadstep-shadow-elevated: 0 10px 24px rgba(46, 38, 32, 0.08);
 
   /* transitions-dev shared motion tokens */
   --duration-stagger: 40ms;
@@ -76,6 +80,7 @@
 
 @theme inline {
   --color-canvas: var(--tadstep-canvas);
+  --color-cream: var(--tadstep-cream);
   --color-surface: var(--tadstep-surface);
   --color-surface-warm: var(--tadstep-surface-warm);
   --color-border: var(--tadstep-border);
@@ -91,8 +96,14 @@
   --font-serif: var(--font-fraunces), Georgia, serif;
   --font-sans: var(--font-plus-jakarta-sans), ui-sans-serif, system-ui, sans-serif;
 
+  --radius-input: var(--tadstep-radius-input);
   --radius-card: var(--tadstep-radius-card);
+  --radius-composer: var(--tadstep-radius-composer);
   --radius-panel: var(--tadstep-radius-panel);
+}
+
+.surface-tier-2 {
+  box-shadow: var(--tadstep-shadow-elevated);
 }
 
 @layer base {
