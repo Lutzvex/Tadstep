@@ -1,5 +1,11 @@
 import type { Metadata } from "next";
 import { Fraunces, Plus_Jakarta_Sans } from "next/font/google";
+import {
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  SITE_TITLE,
+  SITE_URL,
+} from "@/lib/siteConfig";
 import "./globals.css";
 
 const fraunces = Fraunces({
@@ -16,23 +22,31 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://tadstep.app"),
-  title: "Tadstep | Zero-camera ADHD body doubling & 1-tap micro-step companion",
-  description:
-    "Shrink overwhelming tasks into tiny 2-minute starts and sit quietly beside a desk companion until done. Join the Tadstep early access waitlist for iOS and Android.",
+  metadataBase: new URL(SITE_URL),
+  title: SITE_TITLE,
+  description: SITE_DESCRIPTION,
+  alternates: {
+    canonical: "/",
+  },
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/icon.png", type: "image/png" },
+    ],
+    apple: [{ url: "/apple-icon.png", type: "image/png" }],
+  },
   openGraph: {
-    title: "Tadstep | Zero-camera ADHD body doubling & 1-tap micro-step companion",
-    description:
-      "Shrink overwhelming tasks into tiny 2-minute starts and sit quietly beside a desk companion until done. Join the Tadstep early access waitlist for iOS and Android.",
-    url: "https://tadstep.app",
-    siteName: "Tadstep",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    url: "/",
+    siteName: SITE_NAME,
+    locale: "en_US",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Tadstep | Zero-camera ADHD body doubling & 1-tap micro-step companion",
-    description:
-      "Shrink overwhelming tasks into tiny 2-minute starts and sit quietly beside a desk companion until done.",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
   },
 };
 

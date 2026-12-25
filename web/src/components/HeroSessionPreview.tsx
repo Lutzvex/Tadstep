@@ -53,11 +53,11 @@ export function HeroSessionPreview() {
         className="surface-tier-2 relative rounded-composer border border-border bg-surface p-5 sm:p-7"
         aria-label="Interactive Tadstep active focus session preview"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-semibold text-ink-muted">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+          <span className="text-xs font-medium text-ink-muted">
             Interactive focus preview
           </span>
-          <span className="inline-flex items-center rounded-full bg-surface-warm px-3 py-1 text-xs font-semibold text-ink">
+          <span className="text-xs font-medium text-ink-muted">
             {activeMascot.name} at your desk
           </span>
         </div>
@@ -160,7 +160,7 @@ export function HeroSessionPreview() {
             </p>
             <p className="mt-1.5 text-xs font-medium text-ink-muted">
               {sessionDoneEarly
-                ? "+1 Acorn · Showing up always counts"
+                ? "+1 Acorn earned. Showing up always counts."
                 : activePreset.helper}
             </p>
           </div>

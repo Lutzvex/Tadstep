@@ -145,8 +145,8 @@ export function WaitlistForm({
               <p className="mt-1 text-xs text-ink-muted">
                 {formStatus === "duplicate" ? "Already saved for" : "Saved for"}{" "}
                 {email.trim().toLowerCase()}
-                {votedMascot ? ` · Coworker: ${activeMascot.name}` : ""}
-                {selectedPlan ? ` · Plan: ${selectedPlan.name}` : ""}
+                {votedMascot ? `, coworker ${activeMascot.name}` : ""}
+                {selectedPlan ? `, ${selectedPlan.name} plan` : ""}
               </p>
               <button
                 type="button"

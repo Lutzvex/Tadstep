@@ -124,11 +124,11 @@ function FeatureStageContent({
   return (
     <div className="flex h-full flex-col justify-between gap-6">
       <div>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-display text-sm font-semibold tabular-nums text-sage-cta">
-            {chapter.number} · {chapter.shortLabel}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+          <span className="text-xs font-semibold text-sage-cta">
+            {chapter.shortLabel}
           </span>
-          <span className="inline-flex items-center rounded-full bg-surface-warm px-3 py-1 text-xs font-medium text-ink">
+          <span className="text-xs font-medium text-ink-muted">
             Interactive preview
           </span>
         </div>
@@ -300,7 +300,7 @@ function FeatureStageContent({
                 {mascot.name} is sitting beside you
               </p>
               <p className="mt-0.5 text-sm text-ink-muted">
-                Camera off · {duration.replace("m", "")} min quiet focus block
+                Camera off, {duration.replace("m", "")}-minute quiet focus block
               </p>
             </div>
           </div>
@@ -341,7 +341,7 @@ function FeatureStageContent({
                 Lv 3
               </span>
               <span className="text-sm font-semibold text-ink">
-                Cozy Sidekick · {mascot.name}&apos;s desk
+                Cozy Sidekick at {mascot.name}&apos;s desk
               </span>
             </div>
             <span className="text-xs font-semibold tabular-nums text-sage-cta">
@@ -391,7 +391,7 @@ function FeatureStageContent({
           </div>
 
           <p className="mt-3 text-xs text-ink-muted tabular-nums">
-            142 minutes focused together · {equippedDecorIds.length} items placed · zero streaks
+            142 minutes focused together, {equippedDecorIds.length} items on desk, zero streaks
           </p>
         </div>
       ) : null}
@@ -649,26 +649,17 @@ export function FeatureWalkthrough() {
                   isActive ? "text-ink" : "text-ink-muted hover:text-ink"
                 }`}
               >
-                <div className="flex min-w-0 items-start gap-3.5">
-                  <span
-                    className={`mt-0.5 font-display text-sm font-semibold tabular-nums transition-colors ${
-                      isActive ? "text-sage-cta" : "text-ink-muted"
+                <div className="min-w-0">
+                  <p
+                    className={`font-display text-lg font-medium leading-snug tracking-[-0.01em] transition-transform duration-200 ${
+                      isActive ? "text-ink" : "group-hover:translate-x-0.5"
                     }`}
                   >
-                    {chapter.number}
-                  </span>
-                  <div className="min-w-0">
-                    <p
-                      className={`font-display text-lg font-medium leading-snug tracking-[-0.01em] transition-transform duration-200 ${
-                        isActive ? "text-ink" : "group-hover:translate-x-0.5"
-                      }`}
-                    >
-                      {chapter.title}
-                    </p>
-                    <p className="mt-1 text-sm leading-relaxed text-ink-muted">
-                      {chapter.summary}
-                    </p>
-                  </div>
+                    {chapter.title}
+                  </p>
+                  <p className="mt-1 text-sm leading-relaxed text-ink-muted">
+                    {chapter.summary}
+                  </p>
                 </div>
 
                 <span

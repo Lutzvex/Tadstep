@@ -31,12 +31,7 @@ export function FaqAccordion() {
                 onClick={() => handleToggleFaq(index)}
                 className="flex min-h-14 w-full items-center justify-between gap-4 py-5 text-left font-sans text-base font-semibold text-ink transition-colors hover:text-sage-cta sm:text-lg"
               >
-                <span className="flex items-baseline gap-4">
-                  <span className="font-display text-sm font-semibold tabular-nums text-ink-muted">
-                    {faq.number}
-                  </span>
-                  <span>{faq.question}</span>
-                </span>
+                <span>{faq.question}</span>
                 <span className="t-acc-chevron shrink-0 text-ink-muted">
                   <svg
                     width="18"
@@ -64,7 +59,7 @@ export function FaqAccordion() {
               className="t-acc-panel"
             >
               <div className="t-acc-panel-inner">
-                <p className="pb-6 pl-8 text-sm leading-[1.65] text-ink-muted sm:pl-9 sm:text-base">
+                <p className="pb-6 pr-8 text-sm leading-[1.65] text-ink-muted sm:text-base">
                   {faq.answer}
                 </p>
               </div>

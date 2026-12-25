@@ -35,7 +35,6 @@ export interface FeatureChapterItem {
     | "cozy-room"
     | "desk-widget"
     | "soundscapes-parking";
-  number: string;
   shortLabel: string;
   title: string;
   summary: string;
@@ -43,7 +42,7 @@ export interface FeatureChapterItem {
 }
 
 export interface TrialTimelineStep {
-  number: string;
+  step: string;
   dayLabel: string;
   title: string;
   description: string;
@@ -61,7 +60,6 @@ export interface PricingPlanItem {
 }
 
 export interface FaqItem {
-  number: string;
   question: string;
   answer: string;
 }
@@ -81,12 +79,12 @@ export const landingCopy = {
   hero: {
     headline: "Finally start the task you've been staring at all day.",
     subheadline:
-      "Tadstep pairs zero-camera body doubling with tiny 2-minute starts, so your desk companion sits quietly beside you until it is done. No video calls. No angry red overdue walls.",
+      "Tadstep breaks overwhelming tasks into tiny 2-minute starts and pairs you with a quiet desk companion until you finish. Stay focused with your camera off, gentle pacing, and progress that counts every minute you show up.",
     emailLabel: "Email address for early access",
     emailPlaceholder: "you@example.com",
     ctaLabel: "Join Early Access",
     microcopy:
-      "Android launching first on Google Play, with iOS following next · 14-day free trial, then US$29.99/yr or US$4.99/mo",
+      "Android launches first on Google Play, with iOS next. 14-day free trial, then US$29.99/yr or US$4.99/mo.",
     energyPresets: [
       {
         id: "foggy",
@@ -94,15 +92,16 @@ export const landingCopy = {
         minutes: 2,
         timerDisplay: "02:00",
         speech: "Heavy morning? Let's just clear 3 mugs to the sink together.",
-        helper: "Low-friction 2m start · +2 Acorns daily check-in",
+        helper: "Low-friction 2m start with +2 Acorns for checking in",
       },
       {
         id: "steady",
         label: "Steady",
         minutes: 15,
         timerDisplay: "15:00",
-        speech: "One step at a time. I'll sit right here while you reply to that thread.",
-        helper: "Gentle 15m block · camera off, zero small talk",
+        speech:
+          "One step at a time. I'll sit right here while you reply to that thread.",
+        helper: "Gentle 15m block with camera off and zero small talk",
       },
       {
         id: "wired",
@@ -110,27 +109,36 @@ export const landingCopy = {
         minutes: 25,
         timerDisplay: "25:00",
         speech: "Good momentum. Park stray thoughts anytime and keep rolling.",
-        helper: "Deep 25m sprint · distraction parking lot ready",
+        helper: "Deep 25m sprint with the distraction parking lot ready",
       },
     ] satisfies readonly EnergyPreset[],
     phonePreview: {
       doneEarlyLabel: "Done early",
       addFiveMinLabel: "+5 min",
       widgetTitle: "Ready for 5 quiet minutes?",
-      widgetCaption: "Home Screen Desk Buddy preview · 1-tap launch",
+      widgetCaption: "Home Screen Desk Buddy preview, 1-tap launch",
     },
   },
 
   relatabilityAndVote: {
     relatabilityHeading: "Sound familiar?",
-    relatabilityCards: [
+    leadQuote:
       "I know how to clean my room. I just physically cannot get over the starting line.",
-      "Video body doubling helps, until being on camera drains my entire social battery.",
-      "One missed day on a habit app and the red broken streak makes me close it for good.",
+    supportingQuotes: [
+      {
+        tag: "Camera fatigue",
+        quote:
+          "Video body doubling helps, until being on camera drains my entire social battery.",
+      },
+      {
+        tag: "Streak guilt",
+        quote:
+          "One missed day on a habit app and the red broken streak makes me close it for good.",
+      },
     ] as const,
     voteHeading: "Pick your focus coworker",
     voteSubtitle:
-      "Choose who you want sitting beside your desk when early access opens, and watch the previews update across the page.",
+      "Select Hazel or Bara to update the live previews across this page and save your pick for early access.",
     mascots: [
       {
         id: "squirrel",
@@ -165,11 +173,10 @@ export const landingCopy = {
     id: "how-it-works",
     heading: "Built to lower the friction of starting",
     subtitle:
-      "Six calm tools working together inside one warm paper companion, with zero clutter and zero guilt.",
+      "Select a tool below to test how Tadstep handles low energy, heavy tasks, and stray thoughts.",
     chapters: [
       {
         id: "energy-checkin",
-        number: "01",
         shortLabel: "Energy check-in",
         title: "1-Tap Daily Energy Check-In",
         summary: "Foggy (2m), Steady (15m), or Wired (25m) in one tap.",
@@ -178,16 +185,15 @@ export const landingCopy = {
       },
       {
         id: "micro-steps",
-        number: "02",
         shortLabel: "3-Step Breakdown",
         title: "Instant 3-Step Breakdown",
-        summary: "Turn one heavy task into 3 editable steps starting under 2 minutes.",
+        summary:
+          "Turn one heavy task into 3 editable steps starting under 2 minutes.",
         detail:
           "Type or speak a sprawling task into Voice Brain Dump. Tadstep splits it into 3 bite-sized physical steps so you only ever look at the very next move.",
       },
       {
         id: "body-doubling",
-        number: "03",
         shortLabel: "Body doubling",
         title: "Camera-Off Body Doubling",
         summary: "Quiet 2m, 5m, 15m, or 25m focus blocks with zero video calls.",
@@ -196,7 +202,6 @@ export const landingCopy = {
       },
       {
         id: "cozy-room",
-        number: "04",
         shortLabel: "Cozy Room",
         title: "Cozy Room Sanctuary & Bond XP",
         summary: "Earn Acorns and unlock desk decor with zero broken streaks.",
@@ -205,16 +210,15 @@ export const landingCopy = {
       },
       {
         id: "desk-widget",
-        number: "05",
         shortLabel: "Desk widget",
         title: "Home Screen Desk Buddy Widget",
-        summary: "A calm desk buddy on your home screen that launches a 5m focus block.",
+        summary:
+          "A calm desk buddy on your home screen that launches a 5m focus block.",
         detail:
           "Hazel or Bara shifts gently between Ready, Celebrating, and Missed-You moods right on your home screen, with a single tap to open a quiet 5-minute session.",
       },
       {
         id: "soundscapes-parking",
-        number: "06",
         shortLabel: "Sound & Parking",
         title: "Offline Soundscapes & Distraction Parking",
         summary: "Local Brown Noise plus a 1-tap lot for intrusive thoughts.",
@@ -251,24 +255,24 @@ export const landingCopy = {
     faqId: "faq",
     heading: "Honest pricing. Zero surprise charges.",
     subheadline:
-      "Every plan starts with a transparent 14-day free trial. Android launches first on Google Play, with iOS following next. Cancel anytime in one tap.",
+      "Android launches first on Google Play, with iOS following next.",
     trialTimeline: [
       {
-        number: "01",
+        step: "1",
         dayLabel: "Today",
         title: "Full Pro access unlocked",
         description:
           "Try Cozy Room items, guided routines, and extra focus soundscapes with US$0 due today.",
       },
       {
-        number: "02",
+        step: "2",
         dayLabel: "Day 12",
         title: "Friendly reminder before billing",
         description:
           "Tadstep sends a calm reminder two days before your trial ends so nothing catches you off guard.",
       },
       {
-        number: "03",
+        step: "3",
         dayLabel: "Day 14",
         title: "Your chosen plan begins",
         description:
@@ -287,7 +291,7 @@ export const landingCopy = {
       {
         id: "annual",
         name: "Annual",
-        badge: "Best value · Save 50%",
+        badge: "Save 50%",
         price: "US$29.99",
         cadence: "/year",
         comparisonPrice: "US$59.88/yr billed monthly",
@@ -297,31 +301,26 @@ export const landingCopy = {
     ] satisfies readonly PricingPlanItem[],
     faqs: [
       {
-        number: "01",
         question: "Do I have to pay today to join the waitlist?",
         answer:
           "No. Joining early access is completely free and requires no payment card. When Tadstep opens, every subscription starts with a 14-day free trial.",
       },
       {
-        number: "02",
         question: "Which platforms are launching first?",
         answer:
           "Android on Google Play is launching first, with iOS following next. Early access emails will go out as soon as downloads open so you never miss your invite.",
       },
       {
-        number: "03",
         question: "Do I need an official ADHD diagnosis to use Tadstep?",
         answer:
           "Not at all. Tadstep is a non-medical focus companion designed around executive friction, task overwhelm, and working alone, helpful for anyone who struggles to get started.",
       },
       {
-        number: "04",
         question: "What happens on Day 12 of the 14-day free trial?",
         answer:
           "On Day 12, Tadstep sends a gentle local reminder two days before your trial converts. If it is not for you, cancel in one tap via Google Play or App Store before Day 14 and you will pay US$0.",
       },
       {
-        number: "05",
         question: "Does Tadstep work offline, and can I delete my data?",
         answer:
           "Yes. Your tasks, focus history, default micro-steps, and built-in Brown Noise soundscapes live locally on your phone, and you can permanently delete your account and local data anytime inside Settings.",
