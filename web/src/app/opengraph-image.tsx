@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
+import { landingCopy } from "@/content/landingCopy";
 
 // Next.js 16 with cacheComponents runs on the Node.js runtime by default and disallows exporting `runtime`.
 export const alt =
@@ -111,7 +112,7 @@ export default function OpenGraphImage() {
                 color: "#2E2620",
               }}
             >
-              Finally start the task you&apos;ve been staring at all day.
+              {landingCopy.hero.headline}
             </div>
 
             <div

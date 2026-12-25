@@ -77,9 +77,9 @@ export const landingCopy = {
   },
 
   hero: {
-    headline: "Finally start the task you've been staring at all day.",
+    headline: "A quiet desk companion for 2-minute ADHD starts.",
     subheadline:
-      "Tadstep breaks overwhelming tasks into tiny 2-minute starts and pairs you with a quiet desk companion until you finish. Stay focused with your camera off, gentle pacing, and progress that counts every minute you show up.",
+      "Split heavy chores into three editable micro-steps, pick Hazel or Bara for camera-off body doubling, and earn cozy room decor for every minute you show up.",
     emailLabel: "Email address for early access",
     emailPlaceholder: "you@example.com",
     ctaLabel: "Join Early Access",
@@ -138,7 +138,7 @@ export const landingCopy = {
     ] as const,
     voteHeading: "Pick your focus coworker",
     voteSubtitle:
-      "Select Hazel or Bara to update the live previews across this page and save your pick for early access.",
+      "Your choice updates the live previews on this page and saves with your waitlist spot.",
     mascots: [
       {
         id: "squirrel",
@@ -171,9 +171,9 @@ export const landingCopy = {
 
   features: {
     id: "how-it-works",
-    heading: "Built to lower the friction of starting",
+    heading: "Inside a calmer focus routine",
     subtitle:
-      "Select a tool below to test how Tadstep handles low energy, heavy tasks, and stray thoughts.",
+      "Click any tool below to test the interactive preview before launch.",
     chapters: [
       {
         id: "energy-checkin",
@@ -229,7 +229,7 @@ export const landingCopy = {
   },
 
   comparison: {
-    heading: "Built for how ADHD brains actually start",
+    heading: "Why standard focus apps lose ADHD brains",
     oldWay: {
       title: "Typical To-Do & Focus Apps",
       points: [
@@ -255,7 +255,7 @@ export const landingCopy = {
     faqId: "faq",
     heading: "Honest pricing. Zero surprise charges.",
     subheadline:
-      "Android launches first on Google Play, with iOS following next.",
+      "Joining the waitlist is free today. Billing starts only after you download the app and finish your 14-day trial.",
     trialTimeline: [
       {
         step: "1",
@@ -331,7 +331,7 @@ export const landingCopy = {
   closingAndFooter: {
     heading: "Ready for a gentler way to get things done?",
     subheadline:
-      "Save your early access spot and we will email you once when Android early access opens on Google Play.",
+      "Drop your email once and we will send your invite the day Android opens on Google Play.",
     emailLabel: "Email address for early access",
     emailPlaceholder: "you@example.com",
     ctaLabel: "Join Early Access",
