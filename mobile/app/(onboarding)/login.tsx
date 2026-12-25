@@ -20,7 +20,7 @@ import { MascotStage } from '@/components/MascotStage';
 import { TadstepLogo } from '@/components/TadstepLogo';
 import { signInWithEmail } from '@/services/auth';
 import { useCompanionStore } from '@/store/useCompanionStore';
-import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
+import { colors, layout, radii, shadows, spacing, typography } from '@/theme/tokens';
 import {
   triggerLightHaptic,
   triggerSelectionHaptic,
@@ -152,90 +152,90 @@ export default function LoginScreen() {
               </Text>
             </View>
 
-            <View style={styles.formBlock}>
-              <View style={styles.fieldBlock}>
-                <Text style={styles.fieldLabel}>Email</Text>
-                <TextInput
-                  accessibilityLabel="Email address"
-                  value={email}
-                  onChangeText={(text) => {
-                    setEmail(text);
-                    if (notice) setNotice(null);
-                  }}
-                  onFocus={() => setFocusedField('email')}
-                  onBlur={() => setFocusedField(null)}
-                  onSubmitEditing={() => passwordRef.current?.focus()}
-                  placeholder="you@example.com"
-                  placeholderTextColor={colors.textCocoa}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  autoComplete="email"
-                  textContentType="emailAddress"
-                  returnKeyType="next"
-                  style={[
-                    styles.input,
-                    focusedField === 'email' ? styles.inputFocused : null,
-                  ]}
-                />
-              </View>
-
-              <View style={styles.fieldBlock}>
-                <Text style={styles.fieldLabel}>Password</Text>
-                <View
-                  style={[
-                    styles.passwordShell,
-                    focusedField === 'password' ? styles.inputFocused : null,
-                  ]}
-                >
+            <View style={styles.authCard}>
+              <View style={styles.formBlock}>
+                <View style={styles.fieldBlock}>
+                  <Text style={styles.fieldLabel}>Email</Text>
                   <TextInput
-                    ref={passwordRef}
-                    accessibilityLabel="Password"
-                    value={password}
+                    accessibilityLabel="Email address"
+                    value={email}
                     onChangeText={(text) => {
-                      setPassword(text);
+                      setEmail(text);
                       if (notice) setNotice(null);
                     }}
-                    onFocus={() => setFocusedField('password')}
+                    onFocus={() => setFocusedField('email')}
                     onBlur={() => setFocusedField(null)}
-                    onSubmitEditing={handleLogin}
-                    placeholder="Your password"
+                    onSubmitEditing={() => passwordRef.current?.focus()}
+                    placeholder="you@example.com"
                     placeholderTextColor={colors.textCocoa}
-                    secureTextEntry={!showPassword}
+                    keyboardType="email-address"
                     autoCapitalize="none"
                     autoCorrect={false}
-                    autoComplete="password"
-                    textContentType="password"
-                    returnKeyType="done"
-                    style={styles.passwordInput}
+                    autoComplete="email"
+                    textContentType="emailAddress"
+                    returnKeyType="next"
+                    style={[
+                      styles.input,
+                      focusedField === 'email' ? styles.inputFocused : null,
+                    ]}
                   />
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
-                    hitSlop={layout.hitSlop}
-                    onPress={() => setShowPassword((prev) => !prev)}
-                    style={({ pressed }) => [
-                      styles.eyeButton,
-                      pressed ? styles.pressedOpacity : null,
+                </View>
+
+                <View style={styles.fieldBlock}>
+                  <Text style={styles.fieldLabel}>Password</Text>
+                  <View
+                    style={[
+                      styles.passwordShell,
+                      focusedField === 'password' ? styles.inputFocused : null,
                     ]}
                   >
-                    {showPassword ? (
-                      <EyeOff size={18} color={colors.textCocoa} strokeWidth={1.75} />
-                    ) : (
-                      <Eye size={18} color={colors.textCocoa} strokeWidth={1.75} />
-                    )}
-                  </Pressable>
+                    <TextInput
+                      ref={passwordRef}
+                      accessibilityLabel="Password"
+                      value={password}
+                      onChangeText={(text) => {
+                        setPassword(text);
+                        if (notice) setNotice(null);
+                      }}
+                      onFocus={() => setFocusedField('password')}
+                      onBlur={() => setFocusedField(null)}
+                      onSubmitEditing={handleLogin}
+                      placeholder="Your password"
+                      placeholderTextColor={colors.textCocoa}
+                      secureTextEntry={!showPassword}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      autoComplete="password"
+                      textContentType="password"
+                      returnKeyType="done"
+                      style={styles.passwordInput}
+                    />
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+                      hitSlop={layout.hitSlop}
+                      onPress={() => setShowPassword((prev) => !prev)}
+                      style={({ pressed }) => [
+                        styles.eyeButton,
+                        pressed ? styles.pressedOpacity : null,
+                      ]}
+                    >
+                      {showPassword ? (
+                        <EyeOff size={18} color={colors.textCocoa} strokeWidth={1.75} />
+                      ) : (
+                        <Eye size={18} color={colors.textCocoa} strokeWidth={1.75} />
+                      )}
+                    </Pressable>
+                  </View>
                 </View>
+
+                {notice ? (
+                  <View accessibilityLiveRegion="polite" style={styles.warmNoticeCard}>
+                    <Text style={styles.warmNoticeText}>{notice}</Text>
+                  </View>
+                ) : null}
               </View>
 
-              {notice ? (
-                <View accessibilityLiveRegion="polite" style={styles.warmNoticeCard}>
-                  <Text style={styles.warmNoticeText}>{notice}</Text>
-                </View>
-              ) : null}
-            </View>
-
-            <View style={styles.actionsBlock}>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Log in"
@@ -256,22 +256,22 @@ export default function LoginScreen() {
                   </Text>
                 )}
               </Pressable>
-
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="New here? Get started"
-                disabled={isBusy}
-                onPress={handleGoGetStarted}
-                style={({ pressed }) => [
-                  styles.secondaryLink,
-                  pressed ? styles.pressedOpacity : null,
-                ]}
-              >
-                <Text style={styles.secondaryLinkText} maxFontSizeMultiplier={1.3}>
-                  New here? Get started
-                </Text>
-              </Pressable>
             </View>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="New here? Get started"
+              disabled={isBusy}
+              onPress={handleGoGetStarted}
+              style={({ pressed }) => [
+                styles.secondaryLink,
+                pressed ? styles.pressedOpacity : null,
+              ]}
+            >
+              <Text style={styles.secondaryLinkText} maxFontSizeMultiplier={1.3}>
+                New here? Get started
+              </Text>
+            </Pressable>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -315,6 +315,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     borderRadius: radii.pill,
     backgroundColor: colors.surfaceSand,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
@@ -336,7 +338,7 @@ const styles = StyleSheet.create({
   contentColumn: {
     width: '100%',
     maxWidth: layout.maxContentWidth,
-    gap: spacing.base,
+    gap: spacing.lg,
   },
   heroBlock: {
     alignItems: 'center',
@@ -352,6 +354,16 @@ const styles = StyleSheet.create({
     color: colors.textCocoa,
     textAlign: 'center',
   },
+  authCard: {
+    backgroundColor: colors.surfacePaper,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    borderRadius: radii.composer,
+    borderCurve: 'continuous',
+    padding: spacing.gutter,
+    gap: spacing.lg,
+    boxShadow: shadows.elevated,
+  },
   formBlock: {
     gap: spacing.base,
   },
@@ -365,10 +377,10 @@ const styles = StyleSheet.create({
   input: {
     ...typography.body,
     minHeight: 54,
-    backgroundColor: colors.surfacePaper,
+    backgroundColor: colors.canvas,
     borderColor: colors.borderLinen,
     borderWidth: 1.5,
-    borderRadius: radii.card,
+    borderRadius: radii.input,
     borderCurve: 'continuous',
     paddingHorizontal: spacing.base,
     paddingVertical: spacing.md,
@@ -376,10 +388,10 @@ const styles = StyleSheet.create({
   },
   passwordShell: {
     minHeight: 54,
-    backgroundColor: colors.surfacePaper,
+    backgroundColor: colors.canvas,
     borderColor: colors.borderLinen,
     borderWidth: 1.5,
-    borderRadius: radii.card,
+    borderRadius: radii.input,
     borderCurve: 'continuous',
     paddingLeft: spacing.base,
     paddingRight: spacing.xs,
@@ -400,13 +412,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   inputFocused: {
+    backgroundColor: colors.surfacePaper,
     borderColor: colors.sageCta,
   },
   warmNoticeCard: {
     backgroundColor: colors.surfaceSand,
     borderColor: colors.borderLinen,
     borderWidth: 1,
-    borderRadius: radii.card,
+    borderRadius: radii.input,
     borderCurve: 'continuous',
     padding: spacing.base,
     gap: spacing.sm,
@@ -418,12 +431,8 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     color: colors.textEspresso,
   },
-  actionsBlock: {
-    gap: spacing.sm,
-    paddingTop: spacing.xs,
-  },
   primaryButton: {
-    minHeight: 52,
+    minHeight: 54,
     borderRadius: radii.pill,
     backgroundColor: colors.sageCta,
     alignItems: 'center',

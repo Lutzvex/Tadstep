@@ -644,159 +644,166 @@ export default function SettingsScreen() {
         ]}
       >
         <View style={styles.contentColumn}>
-          <View style={styles.sectionCard}>
+          <View style={styles.sectionGroup}>
             <Text style={styles.sectionHeading}>Account & Companion</Text>
 
-            <View style={styles.accountStatusRow}>
-              <View style={styles.flexCopy}>
-                <Text style={styles.rowTitle}>
-                  {isSignedIn
-                    ? authUser?.fullName || authUser?.email
-                    : 'Not signed in'}
-                </Text>
-                <Text style={typography.caption}>
-                  {isSignedIn
-                    ? authUser?.fullName
-                      ? authUser.email
-                      : 'Signed in with email sync.'
-                    : 'Sign in to sync your account across devices.'}
-                </Text>
+            <View style={styles.sectionWell}>
+              <View style={styles.accountStatusRow}>
+                <View style={styles.flexCopy}>
+                  <Text style={styles.rowTitle}>
+                    {isSignedIn
+                      ? authUser?.fullName || authUser?.email
+                      : 'Not signed in'}
+                  </Text>
+                  <Text style={typography.caption}>
+                    {isSignedIn
+                      ? authUser?.fullName
+                        ? authUser.email
+                        : 'Signed in with email sync.'
+                      : 'Sign in to sync your account across devices.'}
+                  </Text>
+                </View>
+
+                {isSignedIn ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Sign out"
+                    onPress={handleSignOut}
+                    style={({ pressed }) => [
+                      styles.compactOutlinePill,
+                      pressed ? styles.pressedOpacity : null,
+                    ]}
+                  >
+                    <Text style={styles.compactOutlineText} maxFontSizeMultiplier={1.25}>
+                      Sign out
+                    </Text>
+                  </Pressable>
+                ) : null}
               </View>
 
-              {isSignedIn ? (
+              {!isSignedIn ? (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Sign out"
-                  onPress={handleSignOut}
+                  accessibilityLabel="Sign in or create account"
+                  onPress={handleOpenAuthModal}
                   style={({ pressed }) => [
-                    styles.compactOutlinePill,
+                    styles.navRow,
                     pressed ? styles.pressedOpacity : null,
                   ]}
                 >
-                  <Text style={styles.compactOutlineText} maxFontSizeMultiplier={1.25}>
-                    Sign out
-                  </Text>
+                  <Text style={styles.navRowLabel}>Sign in or create account</Text>
+                  <ChevronRight size={18} color={colors.textCocoa} strokeWidth={1.8} />
                 </Pressable>
               ) : null}
-            </View>
 
-            {!isSignedIn ? (
+              <View style={styles.divider} />
+
+              <View style={styles.subBlock}>
+                <Text style={styles.subLabel}>Desk coworker</Text>
+                <View style={styles.pillRow}>
+                  {(
+                    [
+                      { id: 'squirrel', label: 'Hazel · Squirrel' },
+                      { id: 'capybara', label: 'Bara · Capybara' },
+                    ] as const
+                  ).map((option) => {
+                    const isSelected = mascotId === option.id;
+                    return (
+                      <Pressable
+                        key={option.id}
+                        accessibilityRole="radio"
+                        accessibilityLabel={`Choose ${option.label}`}
+                        accessibilityState={{ checked: isSelected }}
+                        onPress={() => handleSwitchCompanion(option.id)}
+                        style={({ pressed }) => [
+                          styles.choicePill,
+                          isSelected ? styles.choicePillActive : null,
+                          pressed ? styles.pressedOpacity : null,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.choicePillText,
+                            isSelected ? styles.choicePillTextActive : null,
+                          ]}
+                          maxFontSizeMultiplier={1.2}
+                        >
+                          {option.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+
+              <View style={styles.subBlock}>
+                <Text style={styles.subLabel}>Coworker nickname</Text>
+                <View style={styles.nicknameRow}>
+                  <TextInput
+                    accessibilityLabel="Coworker nickname"
+                    value={nicknameDraft}
+                    onChangeText={setNicknameDraft}
+                    onSubmitEditing={handleSaveNickname}
+                    placeholder={DEFAULT_MASCOT_NAMES[mascotId]}
+                    placeholderTextColor={colors.textCocoa}
+                    maxLength={24}
+                    returnKeyType="done"
+                    style={styles.nicknameInput}
+                  />
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Save coworker nickname"
+                    onPress={handleSaveNickname}
+                    style={({ pressed }) => [
+                      styles.compactSagePill,
+                      pressed ? styles.primaryPressed : null,
+                    ]}
+                  >
+                    <Text style={styles.compactSageText} maxFontSizeMultiplier={1.25}>
+                      Save
+                    </Text>
+                  </Pressable>
+                </View>
+              </View>
+
+              <View style={styles.divider} />
+
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Sign in or create account"
-                onPress={handleOpenAuthModal}
+                accessibilityLabel="Retake Focus Check-In"
+                onPress={handleRetakeCheckIn}
                 style={({ pressed }) => [
                   styles.navRow,
                   pressed ? styles.pressedOpacity : null,
                 ]}
               >
-                <Text style={styles.navRowLabel}>Sign in or create account</Text>
+                <View style={styles.flexCopy}>
+                  <Text style={styles.navRowLabel}>Retake Focus Check-In</Text>
+                  <Text style={typography.caption}>
+                    {focusProfile?.archetypeTitle
+                      ? `Current rhythm: ${focusProfile.archetypeTitle}`
+                      : 'Update your Focus Rhythm Profile anytime.'}
+                  </Text>
+                </View>
                 <ChevronRight size={18} color={colors.textCocoa} strokeWidth={1.8} />
               </Pressable>
-            ) : null}
 
-            <View style={styles.divider} />
-
-            <View style={styles.subBlock}>
-              <Text style={styles.subLabel}>Desk coworker</Text>
-              <View style={styles.pillRow}>
-                {(
-                  [
-                    { id: 'squirrel', label: 'Hazel · Squirrel' },
-                    { id: 'capybara', label: 'Bara · Capybara' },
-                  ] as const
-                ).map((option) => {
-                  const isSelected = mascotId === option.id;
-                  return (
-                    <Pressable
-                      key={option.id}
-                      accessibilityRole="radio"
-                      accessibilityLabel={`Choose ${option.label}`}
-                      accessibilityState={{ checked: isSelected }}
-                      onPress={() => handleSwitchCompanion(option.id)}
-                      style={({ pressed }) => [
-                        styles.choicePill,
-                        isSelected ? styles.choicePillActive : null,
-                        pressed ? styles.pressedOpacity : null,
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.choicePillText,
-                          isSelected ? styles.choicePillTextActive : null,
-                        ]}
-                        maxFontSizeMultiplier={1.2}
-                      >
-                        {option.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
+              {accountNotice ? (
+                <View style={styles.warmNotice}>
+                  <Text style={styles.warmNoticeText}>{accountNotice}</Text>
+                </View>
+              ) : null}
             </View>
-
-            <View style={styles.subBlock}>
-              <Text style={styles.subLabel}>Coworker nickname</Text>
-              <View style={styles.nicknameRow}>
-                <TextInput
-                  accessibilityLabel="Coworker nickname"
-                  value={nicknameDraft}
-                  onChangeText={setNicknameDraft}
-                  onSubmitEditing={handleSaveNickname}
-                  placeholder={DEFAULT_MASCOT_NAMES[mascotId]}
-                  placeholderTextColor={colors.textCocoa}
-                  maxLength={24}
-                  returnKeyType="done"
-                  style={styles.nicknameInput}
-                />
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Save coworker nickname"
-                  onPress={handleSaveNickname}
-                  style={({ pressed }) => [
-                    styles.compactSagePill,
-                    pressed ? styles.primaryPressed : null,
-                  ]}
-                >
-                  <Text style={styles.compactSageText} maxFontSizeMultiplier={1.25}>
-                    Save
-                  </Text>
-                </Pressable>
-              </View>
-            </View>
-
-            <View style={styles.divider} />
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Retake Focus Check-In"
-              onPress={handleRetakeCheckIn}
-              style={({ pressed }) => [
-                styles.navRow,
-                pressed ? styles.pressedOpacity : null,
-              ]}
-            >
-              <View style={styles.flexCopy}>
-                <Text style={styles.navRowLabel}>Retake Focus Check-In</Text>
-                <Text style={typography.caption}>
-                  {focusProfile?.archetypeTitle
-                    ? `Current rhythm: ${focusProfile.archetypeTitle}`
-                    : 'Update your Focus Rhythm Profile anytime.'}
-                </Text>
-              </View>
-              <ChevronRight size={18} color={colors.textCocoa} strokeWidth={1.8} />
-            </Pressable>
-
-            {accountNotice ? (
-              <View style={styles.warmNotice}>
-                <Text style={styles.warmNoticeText}>{accountNotice}</Text>
-              </View>
-            ) : null}
           </View>
 
-          <View style={styles.sectionCard}>
+          <View
+            style={[
+              styles.subscriptionHeroCard,
+              isPro ? styles.subscriptionHeroPro : null,
+            ]}
+          >
             <View style={styles.sectionHeaderRow}>
-              <Text style={styles.sectionHeading}>Subscription</Text>
+              <Text style={styles.heroCardHeading}>Subscription</Text>
               <View
                 style={[
                   styles.statusBadge,
@@ -815,6 +822,12 @@ export default function SettingsScreen() {
               </View>
             </View>
 
+            <Text style={typography.caption}>
+              {isPro
+                ? 'Full access to soundscapes, guided routines, and focus templates.'
+                : 'Try all soundscapes, guided routines, and templates free for 14 days.'}
+            </Text>
+
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={
@@ -823,18 +836,26 @@ export default function SettingsScreen() {
               disabled={billingBusy}
               onPress={handleOpenPaywall}
               style={({ pressed }) => [
-                styles.primaryButton,
+                styles.upgradePrimaryButton,
                 pressed ? styles.primaryPressed : null,
               ]}
             >
               {billingBusy ? (
                 <ActivityIndicator size="small" color={colors.textOnSage} />
               ) : (
-                <Text style={styles.upgradeButtonText} maxFontSizeMultiplier={1.2}>
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
+                  maxFontSizeMultiplier={1.15}
+                  style={styles.upgradeButtonText}
+                >
                   {isPro ? 'Manage subscription' : 'Upgrade to Pro · $29.99/yr'}
                 </Text>
               )}
             </Pressable>
+
+            <View style={styles.divider} />
 
             <Pressable
               accessibilityRole="button"
@@ -851,231 +872,52 @@ export default function SettingsScreen() {
             </Pressable>
 
             {subscriptionNotice ? (
-              <View style={styles.warmNotice}>
+              <View style={styles.warmNoticeOnPaper}>
                 <Text style={styles.warmNoticeText}>{subscriptionNotice}</Text>
               </View>
             ) : null}
           </View>
 
-          <View style={styles.sectionCard}>
+          <View style={styles.sectionGroup}>
             <Text style={styles.sectionHeading}>Notifications & Reminders</Text>
 
-            <View style={styles.switchRow}>
-              <View style={styles.flexCopy}>
-                <Text style={styles.rowTitle}>Gentle daily check-in</Text>
-                <Text style={typography.caption}>
-                  A calm reminder to sit beside {mascotName}.
-                </Text>
+            <View style={styles.sectionWell}>
+              <View style={styles.switchRow}>
+                <View style={styles.flexCopy}>
+                  <Text style={styles.rowTitle}>Gentle daily check-in</Text>
+                  <Text style={typography.caption}>
+                    A calm reminder to sit beside {mascotName}.
+                  </Text>
+                </View>
+                <Switch
+                  accessibilityLabel="Gentle daily check-in"
+                  value={dailyReminderEnabled}
+                  onValueChange={(next) => {
+                    handleToggleDailyReminder(next);
+                  }}
+                  trackColor={{ false: colors.borderLinen, true: colors.sageCta }}
+                  thumbColor={colors.surfacePaper}
+                />
               </View>
-              <Switch
-                accessibilityLabel="Gentle daily check-in"
-                value={dailyReminderEnabled}
-                onValueChange={(next) => {
-                  handleToggleDailyReminder(next);
-                }}
-                trackColor={{ false: colors.borderLinen, true: colors.sageCta }}
-                thumbColor={colors.surfacePaper}
-              />
-            </View>
 
-            <View style={styles.timeRow}>
-              {REMINDER_TIMES.map((time) => {
-                const isSelected = dailyReminderTime === time && dailyReminderEnabled;
-                return (
-                  <Pressable
-                    key={time}
-                    accessibilityRole="radio"
-                    accessibilityLabel={`Daily check-in at ${time}`}
-                    accessibilityState={{ checked: isSelected }}
-                    onPress={() => {
-                      handleSelectReminderTime(time);
-                    }}
-                    style={({ pressed }) => [
-                      styles.timePill,
-                      isSelected ? styles.choicePillActive : null,
-                      pressed ? styles.pressedOpacity : null,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.choicePillText,
-                        isSelected ? styles.choicePillTextActive : null,
-                      ]}
-                      maxFontSizeMultiplier={1.2}
-                    >
-                      {time}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            <View style={styles.divider} />
-
-            <View style={styles.switchRow}>
-              <View style={styles.flexCopy}>
-                <Text style={styles.rowTitle}>Day-12 trial heads-up</Text>
-                <Text style={typography.caption}>
-                  We remind you 2 days before any trial converts.
-                </Text>
-              </View>
-              <Switch
-                accessibilityLabel="Day-12 trial heads-up"
-                value={trialReminderEnabled}
-                onValueChange={(next) => {
-                  handleToggleTrialReminder(next);
-                }}
-                trackColor={{ false: colors.borderLinen, true: colors.sageCta }}
-                thumbColor={colors.surfacePaper}
-              />
-            </View>
-
-            {reminderNotice ? (
-              <View accessibilityLiveRegion="polite" style={styles.warmNotice}>
-                <Text style={styles.warmNoticeText}>{reminderNotice}</Text>
-                {reminderDenied ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Open device Settings"
-                    onPress={handleOpenDeviceSettings}
-                    style={({ pressed }) => [
-                      styles.inlineSettingsPill,
-                      pressed ? styles.pressedOpacity : null,
-                    ]}
-                  >
-                    <Text style={styles.inlineSettingsText} maxFontSizeMultiplier={1.25}>
-                      Open device Settings
-                    </Text>
-                  </Pressable>
-                ) : null}
-              </View>
-            ) : null}
-
-            <View style={styles.divider} />
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Open Widget and Permissions Setup"
-              onPress={() => {
-                triggerSelectionHaptic();
-                setWidgetModalOpen(true);
-              }}
-              style={({ pressed }) => [
-                styles.navRow,
-                pressed ? styles.pressedOpacity : null,
-              ]}
-            >
-              <View style={styles.flexCopy}>
-                <Text style={styles.navRowLabel}>Widget & Permissions Setup</Text>
-                <Text style={typography.caption}>
-                  Check reminder status and view the Home Screen widget guide.
-                </Text>
-              </View>
-              <ChevronRight size={18} color={colors.textCocoa} strokeWidth={1.8} />
-            </Pressable>
-          </View>
-
-          <View style={styles.sectionCard}>
-            <Text style={styles.sectionHeading}>Sensory & Focus Preferences</Text>
-
-            <View style={styles.subBlock}>
-              <Text style={styles.subLabel}>Default focus window</Text>
-              <View style={styles.pillRow}>
-                {FOCUS_WINDOWS.map((minutes) => {
-                  const isSelected = defaultFocusMinutes === minutes;
+              <View style={styles.timeRow}>
+                {REMINDER_TIMES.map((time) => {
+                  const isSelected = dailyReminderTime === time && dailyReminderEnabled;
                   return (
                     <Pressable
-                      key={minutes}
+                      key={time}
                       accessibilityRole="radio"
-                      accessibilityLabel={`Default ${minutes} minute focus window`}
+                      accessibilityLabel={`Daily check-in at ${time}`}
                       accessibilityState={{ checked: isSelected }}
                       onPress={() => {
-                        triggerSelectionHaptic();
-                        setDefaultFocusMinutes(minutes);
+                        handleSelectReminderTime(time);
                       }}
                       style={({ pressed }) => [
-                        styles.choicePill,
+                        styles.timePill,
                         isSelected ? styles.choicePillActive : null,
                         pressed ? styles.pressedOpacity : null,
                       ]}
                     >
-                      <Text
-                        style={[
-                          styles.choicePillText,
-                          isSelected ? styles.choicePillTextActive : null,
-                        ]}
-                        maxFontSizeMultiplier={1.25}
-                      >
-                        {minutes}m
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </View>
-
-            <View style={styles.subBlock}>
-              <Text style={styles.subLabel}>Daily goal (sessions)</Text>
-              <View style={styles.pillRow}>
-                {DAILY_GOALS.map((goal) => {
-                  const isSelected = dailyGoal === goal;
-                  return (
-                    <Pressable
-                      key={goal}
-                      accessibilityRole="radio"
-                      accessibilityLabel={`Daily goal of ${goal} focus sessions`}
-                      accessibilityState={{ checked: isSelected }}
-                      onPress={() => {
-                        triggerSelectionHaptic();
-                        setDailyGoal(goal);
-                      }}
-                      style={({ pressed }) => [
-                        styles.choicePill,
-                        isSelected ? styles.choicePillActive : null,
-                        pressed ? styles.pressedOpacity : null,
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.choicePillText,
-                          isSelected ? styles.choicePillTextActive : null,
-                        ]}
-                        maxFontSizeMultiplier={1.25}
-                      >
-                        {goal} {goal === 1 ? 'session' : 'sessions'}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </View>
-
-            <View style={styles.subBlock}>
-              <Text style={styles.subLabel}>Default soundscape</Text>
-              <View style={styles.soundWrap}>
-                {SOUNDSCAPE_OPTIONS.map((option) => {
-                  const isLocked = option.requiresPro && !isPro;
-                  const isSelected = selectedSoundscape === option.id && !isLocked;
-                  return (
-                    <Pressable
-                      key={option.id}
-                      accessibilityRole="radio"
-                      accessibilityLabel={
-                        isLocked
-                          ? `${option.label}, Tadstep Pro soundscape`
-                          : `Default soundscape ${option.label}`
-                      }
-                      accessibilityState={{ checked: isSelected }}
-                      onPress={() => handleSelectDefaultSoundscape(option.id)}
-                      style={({ pressed }) => [
-                        styles.soundOptionPill,
-                        isSelected ? styles.choicePillActive : null,
-                        pressed ? styles.pressedOpacity : null,
-                      ]}
-                    >
-                      {isLocked ? (
-                        <Lock size={13} color={colors.textCocoa} strokeWidth={1.9} />
-                      ) : null}
                       <Text
                         style={[
                           styles.choicePillText,
@@ -1083,172 +925,358 @@ export default function SettingsScreen() {
                         ]}
                         maxFontSizeMultiplier={1.2}
                       >
-                        {option.label}
+                        {time}
                       </Text>
-                      {isLocked ? (
-                        <View style={styles.proTag}>
-                          <Text style={styles.proTagText}>Pro</Text>
-                        </View>
-                      ) : null}
                     </Pressable>
                   );
                 })}
               </View>
-              {sensoryNotice ? (
-                <View accessibilityLiveRegion="polite" style={styles.warmNotice}>
-                  <Text style={styles.warmNoticeText}>{sensoryNotice}</Text>
+
+              <View style={styles.divider} />
+
+              <View style={styles.switchRow}>
+                <View style={styles.flexCopy}>
+                  <Text style={styles.rowTitle}>Day-12 trial heads-up</Text>
+                  <Text style={typography.caption}>
+                    We remind you 2 days before any trial converts.
+                  </Text>
                 </View>
-              ) : null}
-            </View>
-
-            <View style={styles.divider} />
-
-            <View style={styles.switchRow}>
-              <View style={styles.flexCopy}>
-                <Text style={styles.rowTitle}>Tactile haptics</Text>
-                <Text style={typography.caption}>
-                  Subtle taps on duration chips, petting, and finishes.
-                </Text>
+                <Switch
+                  accessibilityLabel="Day-12 trial heads-up"
+                  value={trialReminderEnabled}
+                  onValueChange={(next) => {
+                    handleToggleTrialReminder(next);
+                  }}
+                  trackColor={{ false: colors.borderLinen, true: colors.sageCta }}
+                  thumbColor={colors.surfacePaper}
+                />
               </View>
-              <Switch
-                accessibilityLabel="Tactile haptics"
-                value={hapticsEnabled}
-                onValueChange={handleToggleHaptics}
-                trackColor={{ false: colors.borderLinen, true: colors.sageCta }}
-                thumbColor={colors.surfacePaper}
-              />
-            </View>
 
-            <View style={styles.switchRow}>
-              <View style={styles.flexCopy}>
-                <Text style={styles.rowTitle}>Reduce animations</Text>
-                <Text style={typography.caption}>
-                  Hold mascots on calm still frames and skip extra motion.
-                </Text>
-              </View>
-              <Switch
-                accessibilityLabel="Reduce animations"
-                value={reduceMotionOverride}
-                onValueChange={handleToggleReduceMotion}
-                trackColor={{ false: colors.borderLinen, true: colors.sageCta }}
-                thumbColor={colors.surfacePaper}
-              />
-            </View>
-          </View>
-
-          <View style={styles.sectionCard}>
-            <Text style={styles.sectionHeading}>Support, Legal & Data</Text>
-
-            <View style={styles.faqList}>
-              <Text style={styles.subLabel}>Help & FAQ</Text>
-              {FAQ_ENTRIES.map((faq) => {
-                const expanded = openFaqId === faq.id;
-                return (
-                  <View key={faq.id} style={styles.faqItem}>
+              {reminderNotice ? (
+                <View accessibilityLiveRegion="polite" style={styles.warmNotice}>
+                  <Text style={styles.warmNoticeText}>{reminderNotice}</Text>
+                  {reminderDenied ? (
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel={faq.question}
-                      accessibilityState={{ expanded }}
-                      onPress={() => {
-                        triggerSelectionHaptic();
-                        setOpenFaqId((prev) => (prev === faq.id ? null : faq.id));
-                      }}
+                      accessibilityLabel="Open device Settings"
+                      onPress={handleOpenDeviceSettings}
                       style={({ pressed }) => [
-                        styles.faqTrigger,
+                        styles.inlineSettingsPill,
                         pressed ? styles.pressedOpacity : null,
                       ]}
                     >
-                      <Text style={styles.faqQuestion}>{faq.question}</Text>
-                      {expanded ? (
-                        <ChevronUp size={18} color={colors.textCocoa} strokeWidth={1.85} />
-                      ) : (
-                        <ChevronDown size={18} color={colors.textCocoa} strokeWidth={1.85} />
-                      )}
+                      <Text style={styles.inlineSettingsText} maxFontSizeMultiplier={1.25}>
+                        Open device Settings
+                      </Text>
                     </Pressable>
-                    {expanded ? <Text style={styles.faqAnswer}>{faq.answer}</Text> : null}
-                  </View>
-                );
-              })}
+                  ) : null}
+                </View>
+              ) : null}
+
+              <View style={styles.divider} />
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Open Widget and Permissions Setup"
+                onPress={() => {
+                  triggerSelectionHaptic();
+                  setWidgetModalOpen(true);
+                }}
+                style={({ pressed }) => [
+                  styles.navRow,
+                  pressed ? styles.pressedOpacity : null,
+                ]}
+              >
+                <View style={styles.flexCopy}>
+                  <Text style={styles.navRowLabel}>Widget & Permissions Setup</Text>
+                  <Text style={typography.caption}>
+                    Check reminder status and view the Home Screen widget guide.
+                  </Text>
+                </View>
+                <ChevronRight size={18} color={colors.textCocoa} strokeWidth={1.8} />
+              </Pressable>
             </View>
+          </View>
 
-            <View style={styles.divider} />
+          <View style={styles.sectionGroup}>
+            <Text style={styles.sectionHeading}>Sensory & Focus Preferences</Text>
 
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Contact support by email"
-              onPress={handleContactSupport}
-              style={({ pressed }) => [
-                styles.navRow,
-                pressed ? styles.pressedOpacity : null,
-              ]}
-            >
-              <View style={styles.iconRowLabel}>
-                <Mail size={17} color={colors.sageCta} strokeWidth={1.85} />
-                <Text style={styles.navRowLabel}>Contact support</Text>
+            <View style={styles.sectionWell}>
+              <View style={styles.subBlock}>
+                <Text style={styles.subLabel}>Default focus window</Text>
+                <View style={styles.pillRow}>
+                  {FOCUS_WINDOWS.map((minutes) => {
+                    const isSelected = defaultFocusMinutes === minutes;
+                    return (
+                      <Pressable
+                        key={minutes}
+                        accessibilityRole="radio"
+                        accessibilityLabel={`Default ${minutes} minute focus window`}
+                        accessibilityState={{ checked: isSelected }}
+                        onPress={() => {
+                          triggerSelectionHaptic();
+                          setDefaultFocusMinutes(minutes);
+                        }}
+                        style={({ pressed }) => [
+                          styles.choicePill,
+                          isSelected ? styles.choicePillActive : null,
+                          pressed ? styles.pressedOpacity : null,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.choicePillText,
+                            isSelected ? styles.choicePillTextActive : null,
+                          ]}
+                          maxFontSizeMultiplier={1.25}
+                        >
+                          {minutes}m
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
               </View>
-              <ChevronRight size={18} color={colors.textCocoa} strokeWidth={1.8} />
-            </Pressable>
 
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Read Privacy Policy"
-              onPress={() => {
-                triggerSelectionHaptic();
-                setLegalNotice(null);
-                setLegalDoc('privacy');
-              }}
-              style={({ pressed }) => [
-                styles.navRow,
-                pressed ? styles.pressedOpacity : null,
-              ]}
-            >
-              <Text style={styles.navRowLabel}>Privacy Policy</Text>
-              <ChevronRight size={18} color={colors.textCocoa} strokeWidth={1.8} />
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Read Terms of Service"
-              onPress={() => {
-                triggerSelectionHaptic();
-                setLegalNotice(null);
-                setLegalDoc('terms');
-              }}
-              style={({ pressed }) => [
-                styles.navRow,
-                pressed ? styles.pressedOpacity : null,
-              ]}
-            >
-              <Text style={styles.navRowLabel}>Terms of Service</Text>
-              <ChevronRight size={18} color={colors.textCocoa} strokeWidth={1.8} />
-            </Pressable>
-
-            {supportNotice ? (
-              <View style={styles.warmNotice}>
-                <Text style={styles.warmNoticeText}>{supportNotice}</Text>
+              <View style={styles.subBlock}>
+                <Text style={styles.subLabel}>Daily goal (sessions)</Text>
+                <View style={styles.pillRow}>
+                  {DAILY_GOALS.map((goal) => {
+                    const isSelected = dailyGoal === goal;
+                    return (
+                      <Pressable
+                        key={goal}
+                        accessibilityRole="radio"
+                        accessibilityLabel={`Daily goal of ${goal} focus sessions`}
+                        accessibilityState={{ checked: isSelected }}
+                        onPress={() => {
+                          triggerSelectionHaptic();
+                          setDailyGoal(goal);
+                        }}
+                        style={({ pressed }) => [
+                          styles.choicePill,
+                          isSelected ? styles.choicePillActive : null,
+                          pressed ? styles.pressedOpacity : null,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.choicePillText,
+                            isSelected ? styles.choicePillTextActive : null,
+                          ]}
+                          maxFontSizeMultiplier={1.25}
+                        >
+                          {goal} {goal === 1 ? 'session' : 'sessions'}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
               </View>
-            ) : null}
 
-            <View style={styles.divider} />
+              <View style={styles.subBlock}>
+                <Text style={styles.subLabel}>Default soundscape</Text>
+                <View style={styles.soundWrap}>
+                  {SOUNDSCAPE_OPTIONS.map((option) => {
+                    const isLocked = option.requiresPro && !isPro;
+                    const isSelected = selectedSoundscape === option.id && !isLocked;
+                    return (
+                      <Pressable
+                        key={option.id}
+                        accessibilityRole="radio"
+                        accessibilityLabel={
+                          isLocked
+                            ? `${option.label}, Tadstep Pro soundscape`
+                            : `Default soundscape ${option.label}`
+                        }
+                        accessibilityState={{ checked: isSelected }}
+                        onPress={() => handleSelectDefaultSoundscape(option.id)}
+                        style={({ pressed }) => [
+                          styles.soundOptionPill,
+                          isSelected ? styles.choicePillActive : null,
+                          pressed ? styles.pressedOpacity : null,
+                        ]}
+                      >
+                        {isLocked ? (
+                          <Lock size={13} color={colors.textCocoa} strokeWidth={1.9} />
+                        ) : null}
+                        <Text
+                          numberOfLines={1}
+                          style={[
+                            styles.choicePillText,
+                            isSelected ? styles.choicePillTextActive : null,
+                          ]}
+                          maxFontSizeMultiplier={1.2}
+                        >
+                          {option.label}
+                        </Text>
+                        {isLocked ? (
+                          <View style={styles.proTag}>
+                            <Text style={styles.proTagText}>Pro</Text>
+                          </View>
+                        ) : null}
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                {sensoryNotice ? (
+                  <View accessibilityLiveRegion="polite" style={styles.warmNotice}>
+                    <Text style={styles.warmNoticeText}>{sensoryNotice}</Text>
+                  </View>
+                ) : null}
+              </View>
 
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Delete account and local data"
-              onPress={() => {
-                triggerLightHaptic();
-                setDeleteError(null);
-                setDeleteStep(1);
-              }}
-              style={({ pressed }) => [
-                styles.dangerButton,
-                pressed ? styles.pressedOpacity : null,
-              ]}
-            >
-              <Trash2 size={17} color={colors.errorClay} strokeWidth={1.85} />
-              <Text style={styles.dangerButtonText} maxFontSizeMultiplier={1.25}>
-                Delete account & local data
-              </Text>
-            </Pressable>
+              <View style={styles.divider} />
+
+              <View style={styles.switchRow}>
+                <View style={styles.flexCopy}>
+                  <Text style={styles.rowTitle}>Tactile haptics</Text>
+                  <Text style={typography.caption}>
+                    Subtle taps on duration chips, petting, and finishes.
+                  </Text>
+                </View>
+                <Switch
+                  accessibilityLabel="Tactile haptics"
+                  value={hapticsEnabled}
+                  onValueChange={handleToggleHaptics}
+                  trackColor={{ false: colors.borderLinen, true: colors.sageCta }}
+                  thumbColor={colors.surfacePaper}
+                />
+              </View>
+
+              <View style={styles.switchRow}>
+                <View style={styles.flexCopy}>
+                  <Text style={styles.rowTitle}>Reduce animations</Text>
+                  <Text style={typography.caption}>
+                    Hold mascots on calm still frames and skip extra motion.
+                  </Text>
+                </View>
+                <Switch
+                  accessibilityLabel="Reduce animations"
+                  value={reduceMotionOverride}
+                  onValueChange={handleToggleReduceMotion}
+                  trackColor={{ false: colors.borderLinen, true: colors.sageCta }}
+                  thumbColor={colors.surfacePaper}
+                />
+              </View>
+            </View>
+          </View>
+
+          <View style={styles.sectionGroup}>
+            <Text style={styles.sectionHeading}>Support, Legal & Data</Text>
+
+            <View style={styles.sectionWell}>
+              <View style={styles.faqList}>
+                <Text style={styles.subLabel}>Help & FAQ</Text>
+                {FAQ_ENTRIES.map((faq) => {
+                  const expanded = openFaqId === faq.id;
+                  return (
+                    <View key={faq.id} style={styles.faqItem}>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={faq.question}
+                        accessibilityState={{ expanded }}
+                        onPress={() => {
+                          triggerSelectionHaptic();
+                          setOpenFaqId((prev) => (prev === faq.id ? null : faq.id));
+                        }}
+                        style={({ pressed }) => [
+                          styles.faqTrigger,
+                          pressed ? styles.pressedOpacity : null,
+                        ]}
+                      >
+                        <Text style={styles.faqQuestion}>{faq.question}</Text>
+                        {expanded ? (
+                          <ChevronUp size={18} color={colors.textCocoa} strokeWidth={1.85} />
+                        ) : (
+                          <ChevronDown size={18} color={colors.textCocoa} strokeWidth={1.85} />
+                        )}
+                      </Pressable>
+                      {expanded ? <Text style={styles.faqAnswer}>{faq.answer}</Text> : null}
+                    </View>
+                  );
+                })}
+              </View>
+
+              <View style={styles.divider} />
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Contact support by email"
+                onPress={handleContactSupport}
+                style={({ pressed }) => [
+                  styles.navRow,
+                  pressed ? styles.pressedOpacity : null,
+                ]}
+              >
+                <View style={styles.iconRowLabel}>
+                  <Mail size={17} color={colors.sageCta} strokeWidth={1.85} />
+                  <Text style={styles.navRowLabel}>Contact support</Text>
+                </View>
+                <ChevronRight size={18} color={colors.textCocoa} strokeWidth={1.8} />
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Read Privacy Policy"
+                onPress={() => {
+                  triggerSelectionHaptic();
+                  setLegalNotice(null);
+                  setLegalDoc('privacy');
+                }}
+                style={({ pressed }) => [
+                  styles.navRow,
+                  pressed ? styles.pressedOpacity : null,
+                ]}
+              >
+                <Text style={styles.navRowLabel}>Privacy Policy</Text>
+                <ChevronRight size={18} color={colors.textCocoa} strokeWidth={1.8} />
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Read Terms of Service"
+                onPress={() => {
+                  triggerSelectionHaptic();
+                  setLegalNotice(null);
+                  setLegalDoc('terms');
+                }}
+                style={({ pressed }) => [
+                  styles.navRow,
+                  pressed ? styles.pressedOpacity : null,
+                ]}
+              >
+                <Text style={styles.navRowLabel}>Terms of Service</Text>
+                <ChevronRight size={18} color={colors.textCocoa} strokeWidth={1.8} />
+              </Pressable>
+
+              {supportNotice ? (
+                <View style={styles.warmNotice}>
+                  <Text style={styles.warmNoticeText}>{supportNotice}</Text>
+                </View>
+              ) : null}
+
+              <View style={styles.divider} />
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Delete account and local data"
+                onPress={() => {
+                  triggerLightHaptic();
+                  setDeleteError(null);
+                  setDeleteStep(1);
+                }}
+                style={({ pressed }) => [
+                  styles.dangerButton,
+                  pressed ? styles.pressedOpacity : null,
+                ]}
+              >
+                <Trash2 size={17} color={colors.errorClay} strokeWidth={1.85} />
+                <Text style={styles.dangerButtonText} maxFontSizeMultiplier={1.25}>
+                  Delete account & local data
+                </Text>
+              </Pressable>
+            </View>
           </View>
 
           <View style={styles.versionFooterRow}>
@@ -1275,7 +1303,7 @@ export default function SettingsScreen() {
           />
           <View style={styles.modalSheet}>
             <View style={styles.modalHeader}>
-              <Text style={typography.cardTitle}>
+              <Text style={styles.modalTitle}>
                 {authMode === 'login' ? 'Sign in to Tadstep' : 'Create an account'}
               </Text>
               <Pressable
@@ -1299,7 +1327,7 @@ export default function SettingsScreen() {
                   setAuthModalNotice(null);
                 }}
                 style={[
-                  styles.choicePill,
+                  styles.modalTabPill,
                   authMode === 'login' ? styles.choicePillActive : null,
                 ]}
               >
@@ -1321,7 +1349,7 @@ export default function SettingsScreen() {
                   setAuthModalNotice(null);
                 }}
                 style={[
-                  styles.choicePill,
+                  styles.modalTabPill,
                   authMode === 'signup' ? styles.choicePillActive : null,
                 ]}
               >
@@ -1445,7 +1473,7 @@ export default function SettingsScreen() {
           />
           <View style={styles.modalSheet}>
             <View style={styles.modalHeader}>
-              <Text style={typography.cardTitle}>Widget & Permissions</Text>
+              <Text style={styles.modalTitle}>Widget & Permissions</Text>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Close"
@@ -1567,7 +1595,7 @@ export default function SettingsScreen() {
           />
           <View style={styles.modalSheet}>
             <View style={styles.modalHeader}>
-              <Text style={typography.cardTitle}>
+              <Text style={styles.modalTitle}>
                 {legalDoc === 'privacy' ? 'Privacy Policy' : 'Terms of Service'}
               </Text>
               <Pressable
@@ -1676,7 +1704,7 @@ export default function SettingsScreen() {
             style={[StyleSheet.absoluteFill, styles.modalBackdrop]}
           />
           <View style={styles.modalSheet}>
-            <Text style={typography.cardTitle}>
+            <Text style={styles.modalTitle}>
               {deleteStep === 1
                 ? 'Delete account & local data?'
                 : 'Final confirmation'}
@@ -1776,13 +1804,13 @@ const styles = StyleSheet.create({
     height: layout.minTouchTarget,
     borderRadius: radii.pill,
     backgroundColor: colors.surfaceSand,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitle: {
     ...typography.screenTitle,
-    fontSize: 21,
-    lineHeight: 26,
   },
   headerBrandSlot: {
     width: layout.minTouchTarget,
@@ -1800,8 +1828,11 @@ const styles = StyleSheet.create({
     maxWidth: layout.maxContentWidth,
     gap: spacing.lg,
   },
-  sectionCard: {
-    backgroundColor: colors.surfacePaper,
+  sectionGroup: {
+    gap: spacing.sm + 2,
+  },
+  sectionWell: {
+    backgroundColor: colors.surfaceSand,
     borderColor: colors.borderLinen,
     borderWidth: 1,
     borderRadius: radii.card,
@@ -1809,14 +1840,32 @@ const styles = StyleSheet.create({
     padding: spacing.gutter,
     gap: spacing.md,
   },
+  subscriptionHeroCard: {
+    backgroundColor: colors.surfacePaper,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    borderRadius: radii.composer,
+    borderCurve: 'continuous',
+    padding: spacing.gutter,
+    gap: spacing.md,
+    boxShadow: shadows.elevated,
+  },
+  subscriptionHeroPro: {
+    borderColor: colors.sageAccent,
+    borderWidth: 1.5,
+  },
   sectionHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: spacing.sm,
   },
   sectionHeading: {
-    ...typography.cardTitle,
-    fontSize: 17,
+    ...typography.sectionTitle,
+    paddingHorizontal: spacing.xs,
+  },
+  heroCardHeading: {
+    ...typography.sectionTitle,
   },
   accountStatusRow: {
     flexDirection: 'row',
@@ -1826,6 +1875,7 @@ const styles = StyleSheet.create({
   },
   flexCopy: {
     flex: 1,
+    minWidth: 0,
     gap: 2,
   },
   rowTitle: {
@@ -1851,7 +1901,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
     paddingHorizontal: spacing.base,
     borderRadius: radii.pill,
-    backgroundColor: colors.surfaceSand,
+    backgroundColor: colors.canvas,
     borderColor: colors.borderLinen,
     borderWidth: 1,
     alignItems: 'center',
@@ -1878,6 +1928,17 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   choicePill: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: radii.pill,
+    backgroundColor: colors.canvas,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.sm,
+  },
+  modalTabPill: {
     flex: 1,
     minHeight: 44,
     borderRadius: radii.pill,
@@ -1912,7 +1973,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.canvas,
     borderColor: colors.borderLinen,
     borderWidth: 1.5,
-    borderRadius: radii.card,
+    borderRadius: radii.input,
     borderCurve: 'continuous',
     paddingHorizontal: spacing.base,
     color: colors.textEspresso,
@@ -1961,18 +2022,27 @@ const styles = StyleSheet.create({
     color: colors.textOnSage,
   },
   primaryButton: {
-    minHeight: 48,
+    minHeight: 50,
     borderRadius: radii.pill,
     backgroundColor: colors.sageCta,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.base,
   },
+  upgradePrimaryButton: {
+    minHeight: 54,
+    borderRadius: radii.pill,
+    backgroundColor: colors.sageCta,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+  },
   upgradeButtonText: {
     ...typography.button,
     fontSize: 15,
     lineHeight: 20,
     color: colors.textOnSage,
+    textAlign: 'center',
   },
   primaryPressed: {
     backgroundColor: colors.sageCtaPressed,
@@ -1992,7 +2062,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 44,
     borderRadius: radii.pill,
-    backgroundColor: colors.surfaceSand,
+    backgroundColor: colors.canvas,
     borderColor: colors.borderLinen,
     borderWidth: 1,
     alignItems: 'center',
@@ -2004,11 +2074,11 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   soundOptionPill: {
-    flexBasis: '48%',
+    flexBasis: '47%',
     flexGrow: 1,
     minHeight: 44,
     borderRadius: radii.pill,
-    backgroundColor: colors.surfaceSand,
+    backgroundColor: colors.canvas,
     borderColor: colors.borderLinen,
     borderWidth: 1,
     flexDirection: 'row',
@@ -2018,9 +2088,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
   },
   proTag: {
-    backgroundColor: colors.surfacePaper,
-    borderColor: colors.borderLinen,
-    borderWidth: 1,
+    backgroundColor: colors.terracotta,
     borderRadius: radii.pill,
     paddingHorizontal: 6,
     paddingVertical: 1,
@@ -2029,7 +2097,7 @@ const styles = StyleSheet.create({
     ...typography.caption,
     fontSize: 11,
     lineHeight: 14,
-    color: colors.textCocoa,
+    color: colors.textOnTerracotta,
   },
   faqList: {
     gap: spacing.xs,
@@ -2060,10 +2128,18 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.sm,
   },
   warmNotice: {
+    backgroundColor: colors.canvas,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    borderRadius: radii.input,
+    borderCurve: 'continuous',
+    padding: spacing.md,
+  },
+  warmNoticeOnPaper: {
     backgroundColor: colors.surfaceSand,
     borderColor: colors.borderLinen,
     borderWidth: 1,
-    borderRadius: radii.card,
+    borderRadius: radii.input,
     borderCurve: 'continuous',
     padding: spacing.md,
   },
@@ -2098,10 +2174,10 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.sm,
   },
   permissionStatusCard: {
-    backgroundColor: colors.canvas,
+    backgroundColor: colors.surfaceSand,
     borderColor: colors.borderLinen,
     borderWidth: 1,
-    borderRadius: radii.card,
+    borderRadius: radii.input,
     borderCurve: 'continuous',
     padding: spacing.base,
     gap: spacing.sm,
@@ -2116,7 +2192,7 @@ const styles = StyleSheet.create({
   dangerButton: {
     minHeight: layout.minTouchTarget,
     borderRadius: radii.pill,
-    backgroundColor: colors.surfacePaper,
+    backgroundColor: colors.canvas,
     borderColor: colors.errorClay,
     borderWidth: 1.5,
     flexDirection: 'row',
@@ -2150,7 +2226,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: layout.screenGutter,
   },
   modalBackdrop: {
-    backgroundColor: 'rgba(46, 38, 32, 0.36)',
+    backgroundColor: 'rgba(46, 38, 32, 0.40)',
   },
   modalSheet: {
     width: '100%',
@@ -2179,6 +2255,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  modalTitle: {
+    ...typography.sectionTitle,
+    fontSize: 20,
+    lineHeight: 26,
+  },
   modalCloseButton: {
     width: layout.minTouchTarget,
     height: layout.minTouchTarget,
@@ -2193,7 +2274,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.canvas,
     borderColor: colors.borderLinen,
     borderWidth: 1.5,
-    borderRadius: radii.card,
+    borderRadius: radii.input,
     borderCurve: 'continuous',
     paddingHorizontal: spacing.base,
     color: colors.textEspresso,
@@ -2203,7 +2284,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.canvas,
     borderColor: colors.borderLinen,
     borderWidth: 1.5,
-    borderRadius: radii.card,
+    borderRadius: radii.input,
     borderCurve: 'continuous',
     paddingLeft: spacing.base,
     paddingRight: spacing.xs,

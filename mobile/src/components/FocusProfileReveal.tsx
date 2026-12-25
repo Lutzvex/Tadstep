@@ -185,27 +185,29 @@ export function FocusProfileReveal({
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right', 'bottom']}>
         <View style={[styles.buildingContainer, { paddingHorizontal: horizontalPadding }]}>
-          <View style={styles.buildingCard}>
+          <View style={styles.buildingColumn}>
             <MascotStage mascotId={mascotId} mood="thinking" size="md" />
             <Text style={[typography.screenTitle, styles.centeredText]}>
               {activeHeadline}
             </Text>
-            <View style={styles.buildBarsList}>
-              {buildStages.map((item, idx) => (
-                <View key={item.label} style={styles.buildBarRow}>
-                  <Text
-                    style={[
-                      styles.buildBarLabel,
-                      idx <= buildStep ? styles.buildBarLabelActive : null,
-                    ]}
-                  >
-                    {item.label}
-                  </Text>
-                  <View style={styles.buildBarTrack}>
-                    <Animated.View style={[styles.buildBarFill, item.style]} />
+            <View style={styles.buildingCard}>
+              <View style={styles.buildBarsList}>
+                {buildStages.map((item, idx) => (
+                  <View key={item.label} style={styles.buildBarRow}>
+                    <Text
+                      style={[
+                        styles.buildBarLabel,
+                        idx <= buildStep ? styles.buildBarLabelActive : null,
+                      ]}
+                    >
+                      {item.label}
+                    </Text>
+                    <View style={styles.buildBarTrack}>
+                      <Animated.View style={[styles.buildBarFill, item.style]} />
+                    </View>
                   </View>
-                </View>
-              ))}
+                ))}
+              </View>
             </View>
           </View>
         </View>
@@ -254,18 +256,19 @@ export function FocusProfileReveal({
           entering={reducedMotion ? undefined : FadeIn.duration(260)}
           style={styles.contentColumn}
         >
-          <Text style={[typography.display, styles.centeredText]}>
-            Your Focus Rhythm
-          </Text>
-
-          <View style={styles.summaryCard}>
+          <View style={styles.revealHero}>
             <MascotStage
               mascotId={mascotId}
               mood={stageMood}
-              size="sm"
+              size="md"
               onMoodAnimationComplete={() => setStageMood('idle')}
             />
+            <Text style={[typography.display, styles.centeredText]}>
+              Your Focus Rhythm
+            </Text>
+          </View>
 
+          <View style={styles.summaryCard}>
             <View style={styles.archetypeBadge}>
               <Text style={styles.archetypeBadgeText} maxFontSizeMultiplier={1.2}>
                 {insights.archetypeTitle}
@@ -280,30 +283,32 @@ export function FocusProfileReveal({
             </View>
           </View>
 
-          <View style={styles.meterCard}>
-            <Text style={typography.cardTitle}>Visual Focus Meter</Text>
-            <AnimatedMeterBar
-              label="Start Friction"
-              value={insights.meters.startFriction}
-              reducedMotion={reducedMotion}
-              delayMs={60}
-            />
-            <AnimatedMeterBar
-              label="Time Awareness"
-              value={insights.meters.timeAwareness}
-              reducedMotion={reducedMotion}
-              delayMs={180}
-            />
-            <AnimatedMeterBar
-              label="Mental Clutter"
-              value={insights.meters.mentalClutter}
-              reducedMotion={reducedMotion}
-              delayMs={300}
-            />
+          <View style={styles.sectionBlock}>
+            <Text style={styles.sectionHeading}>Visual Focus Meter</Text>
+            <View style={styles.meterCard}>
+              <AnimatedMeterBar
+                label="Start Friction"
+                value={insights.meters.startFriction}
+                reducedMotion={reducedMotion}
+                delayMs={60}
+              />
+              <AnimatedMeterBar
+                label="Time Awareness"
+                value={insights.meters.timeAwareness}
+                reducedMotion={reducedMotion}
+                delayMs={180}
+              />
+              <AnimatedMeterBar
+                label="Mental Clutter"
+                value={insights.meters.mentalClutter}
+                reducedMotion={reducedMotion}
+                delayMs={300}
+              />
+            </View>
           </View>
 
           <View style={styles.comparisonWrap}>
-            <Text style={typography.cardTitle}>Before vs After with Tadstep</Text>
+            <Text style={styles.sectionHeading}>Before vs After with Tadstep</Text>
 
             <View style={styles.beforeCard}>
               <Text style={styles.beforeHeading}>Before Tadstep</Text>
@@ -393,6 +398,8 @@ const styles = StyleSheet.create({
     height: layout.minTouchTarget,
     borderRadius: radii.pill,
     backgroundColor: colors.surfaceSand,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -407,22 +414,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  buildingCard: {
+  buildingColumn: {
     width: '100%',
     maxWidth: layout.maxContentWidth,
+    alignItems: 'center',
+    gap: spacing.lg,
+  },
+  buildingCard: {
+    width: '100%',
     backgroundColor: colors.surfacePaper,
     borderColor: colors.borderLinen,
     borderWidth: 1,
-    borderRadius: radii.sheet,
+    borderRadius: radii.composer,
     borderCurve: 'continuous',
-    padding: spacing.lg,
-    alignItems: 'center',
-    gap: spacing.base,
+    padding: spacing.gutter,
+    boxShadow: shadows.elevated,
   },
   buildBarsList: {
     width: '100%',
     gap: spacing.md,
-    paddingTop: spacing.xs,
   },
   buildBarRow: {
     gap: 6,
@@ -454,23 +464,34 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     alignItems: 'center',
     paddingTop: spacing.base,
-    paddingBottom: spacing.xl,
+    paddingBottom: spacing.xxl,
   },
   contentColumn: {
     width: '100%',
     maxWidth: layout.maxContentWidth,
     gap: spacing.lg,
   },
+  revealHero: {
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
   centeredText: {
     textAlign: 'center',
+  },
+  sectionBlock: {
+    gap: spacing.sm + 2,
+  },
+  sectionHeading: {
+    ...typography.sectionTitle,
+    paddingHorizontal: spacing.xs,
   },
   summaryCard: {
     backgroundColor: colors.surfacePaper,
     borderColor: colors.sageAccent,
     borderWidth: 1.5,
-    borderRadius: radii.sheet,
+    borderRadius: radii.composer,
     borderCurve: 'continuous',
-    padding: spacing.lg,
+    padding: spacing.gutter,
     alignItems: 'center',
     gap: spacing.md,
     boxShadow: shadows.elevated,
@@ -498,7 +519,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceSand,
     borderColor: colors.borderLinen,
     borderWidth: 1,
-    borderRadius: radii.card,
+    borderRadius: radii.input,
     borderCurve: 'continuous',
     padding: spacing.md,
     gap: 4,
@@ -514,7 +535,7 @@ const styles = StyleSheet.create({
     color: colors.textEspresso,
   },
   meterCard: {
-    backgroundColor: colors.surfacePaper,
+    backgroundColor: colors.surfaceSand,
     borderColor: colors.borderLinen,
     borderWidth: 1,
     borderRadius: radii.card,
@@ -545,7 +566,7 @@ const styles = StyleSheet.create({
     width: '100%',
     height: 9,
     borderRadius: radii.pill,
-    backgroundColor: colors.surfaceSand,
+    backgroundColor: colors.canvas,
     overflow: 'hidden',
   },
   meterFill: {
@@ -554,7 +575,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.sageCta,
   },
   comparisonWrap: {
-    gap: spacing.md,
+    gap: spacing.sm + 2,
   },
   beforeCard: {
     backgroundColor: colors.surfaceSand,
@@ -571,7 +592,7 @@ const styles = StyleSheet.create({
     color: colors.textCocoa,
   },
   afterCard: {
-    backgroundColor: colors.surfacePaper,
+    backgroundColor: colors.mascotStage,
     borderColor: colors.sageAccent,
     borderWidth: 1.5,
     borderRadius: radii.card,
@@ -632,12 +653,13 @@ const styles = StyleSheet.create({
     maxWidth: layout.maxContentWidth,
   },
   primaryButton: {
-    minHeight: 52,
+    minHeight: 54,
     borderRadius: radii.pill,
     backgroundColor: colors.sageCta,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.lg,
+    boxShadow: shadows.elevated,
   },
   primaryButtonPressed: {
     backgroundColor: colors.sageCtaPressed,

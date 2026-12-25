@@ -318,61 +318,63 @@ export default function CompanionOnboardingScreen() {
                   </Text>
                 </View>
 
-                <View style={styles.fieldBlock}>
-                  <Text style={styles.fieldLabel}>Coworker name</Text>
-                  <TextInput
-                    accessibilityLabel="Coworker name"
-                    value={nameInput}
-                    onChangeText={(text) => {
-                      setNameInput(text);
-                      setHasTypedCustomName(text.trim().length > 0);
-                      if (validationMessage) setValidationMessage(null);
-                    }}
-                    onFocus={() => setNameFocused(true)}
-                    onBlur={() => setNameFocused(false)}
-                    onSubmitEditing={handleContinue}
-                    placeholder={DEFAULT_MASCOT_NAMES[mascotId]}
-                    placeholderTextColor={colors.textCocoa}
-                    maxLength={24}
-                    returnKeyType="done"
-                    autoCapitalize="words"
-                    autoCorrect={false}
-                    style={[
-                      styles.nameInput,
-                      nameFocused ? styles.nameInputFocused : null,
-                    ]}
-                  />
-                </View>
+                <View style={styles.nameComposerCard}>
+                  <View style={styles.fieldBlock}>
+                    <Text style={styles.fieldLabel}>Coworker name</Text>
+                    <TextInput
+                      accessibilityLabel="Coworker name"
+                      value={nameInput}
+                      onChangeText={(text) => {
+                        setNameInput(text);
+                        setHasTypedCustomName(text.trim().length > 0);
+                        if (validationMessage) setValidationMessage(null);
+                      }}
+                      onFocus={() => setNameFocused(true)}
+                      onBlur={() => setNameFocused(false)}
+                      onSubmitEditing={handleContinue}
+                      placeholder={DEFAULT_MASCOT_NAMES[mascotId]}
+                      placeholderTextColor={colors.textCocoa}
+                      maxLength={24}
+                      returnKeyType="done"
+                      autoCapitalize="words"
+                      autoCorrect={false}
+                      style={[
+                        styles.nameInput,
+                        nameFocused ? styles.nameInputFocused : null,
+                      ]}
+                    />
+                  </View>
 
-                <View style={styles.suggestionRow}>
-                  {NAME_SUGGESTIONS[mascotId].map((suggestion) => {
-                    const isPicked =
-                      nameInput.trim().toLowerCase() === suggestion.toLowerCase();
-                    return (
-                      <Pressable
-                        key={suggestion}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Use name ${suggestion}`}
-                        accessibilityState={{ selected: isPicked }}
-                        onPress={() => handleSelectSuggestion(suggestion)}
-                        style={({ pressed }) => [
-                          styles.suggestionPill,
-                          isPicked ? styles.suggestionPillActive : null,
-                          pressed ? styles.pillPressed : null,
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.suggestionText,
-                            isPicked ? styles.suggestionTextActive : null,
+                  <View style={styles.suggestionRow}>
+                    {NAME_SUGGESTIONS[mascotId].map((suggestion) => {
+                      const isPicked =
+                        nameInput.trim().toLowerCase() === suggestion.toLowerCase();
+                      return (
+                        <Pressable
+                          key={suggestion}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Use name ${suggestion}`}
+                          accessibilityState={{ selected: isPicked }}
+                          onPress={() => handleSelectSuggestion(suggestion)}
+                          style={({ pressed }) => [
+                            styles.suggestionPill,
+                            isPicked ? styles.suggestionPillActive : null,
+                            pressed ? styles.pillPressed : null,
                           ]}
-                          maxFontSizeMultiplier={1.3}
                         >
-                          {suggestion}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
+                          <Text
+                            style={[
+                              styles.suggestionText,
+                              isPicked ? styles.suggestionTextActive : null,
+                            ]}
+                            maxFontSizeMultiplier={1.3}
+                          >
+                            {suggestion}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
                 </View>
               </View>
             ) : null}
@@ -440,6 +442,8 @@ const styles = StyleSheet.create({
     width: layout.minTouchTarget,
     height: layout.minTouchTarget,
     borderRadius: radii.pill,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.surfaceSand,
@@ -500,7 +504,7 @@ const styles = StyleSheet.create({
   },
   mascotCard: {
     flex: 1,
-    backgroundColor: colors.surfacePaper,
+    backgroundColor: colors.surfaceSand,
     borderColor: colors.borderLinen,
     borderWidth: 1,
     borderRadius: radii.card,
@@ -510,8 +514,10 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   mascotCardSelected: {
-    borderColor: colors.sageAccent,
+    backgroundColor: colors.surfacePaper,
+    borderColor: colors.sageCta,
     borderWidth: 2,
+    borderRadius: radii.composer,
     boxShadow: shadows.elevated,
   },
   cardPressed: {
@@ -522,8 +528,8 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   mascotCardTitle: {
-    ...typography.cardTitle,
-    fontSize: 16,
+    ...typography.sectionTitle,
+    fontSize: 17,
     lineHeight: 22,
     textAlign: 'center',
   },
@@ -539,10 +545,13 @@ const styles = StyleSheet.create({
     minHeight: 32,
     paddingHorizontal: spacing.md,
     borderRadius: radii.pill,
-    backgroundColor: colors.surfaceSand,
+    backgroundColor: colors.canvas,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
   },
   selectedChipActive: {
     backgroundColor: colors.sageCta,
+    borderColor: colors.sageCta,
   },
   selectedChipText: {
     ...typography.caption,
@@ -554,6 +563,16 @@ const styles = StyleSheet.create({
   centeredMascot: {
     alignItems: 'center',
   },
+  nameComposerCard: {
+    backgroundColor: colors.surfacePaper,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    borderRadius: radii.composer,
+    borderCurve: 'continuous',
+    padding: spacing.gutter,
+    gap: spacing.base,
+    boxShadow: shadows.elevated,
+  },
   fieldBlock: {
     gap: spacing.sm,
   },
@@ -564,22 +583,23 @@ const styles = StyleSheet.create({
   nameInput: {
     ...typography.body,
     minHeight: 54,
-    backgroundColor: colors.surfacePaper,
+    backgroundColor: colors.canvas,
     borderColor: colors.borderLinen,
     borderWidth: 1.5,
-    borderRadius: radii.card,
+    borderRadius: radii.input,
     borderCurve: 'continuous',
     paddingHorizontal: spacing.base,
     paddingVertical: spacing.md,
     color: colors.textEspresso,
   },
   nameInputFocused: {
+    backgroundColor: colors.surfacePaper,
     borderColor: colors.sageCta,
   },
   suggestionRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: spacing.md,
+    gap: spacing.sm + 2,
   },
   suggestionPill: {
     minHeight: layout.minTouchTarget,
@@ -610,7 +630,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceSand,
     borderColor: colors.borderLinen,
     borderWidth: 1,
-    borderRadius: radii.card,
+    borderRadius: radii.input,
     borderCurve: 'continuous',
     padding: spacing.base,
   },
@@ -631,12 +651,13 @@ const styles = StyleSheet.create({
     maxWidth: layout.maxContentWidth,
   },
   primaryButton: {
-    minHeight: 52,
+    minHeight: 54,
     borderRadius: radii.pill,
     backgroundColor: colors.sageCta,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.lg,
+    boxShadow: shadows.elevated,
   },
   primaryButtonPressed: {
     backgroundColor: colors.sageCtaPressed,

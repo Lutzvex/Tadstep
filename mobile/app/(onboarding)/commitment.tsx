@@ -19,6 +19,7 @@ import Animated, {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MascotStage, type MascotMood } from '@/components/MascotStage';
+import { TactileLottie } from '../../components/TactileLottie';
 import { useCompanionStore } from '@/store/useCompanionStore';
 import { colors, layout, radii, shadows, spacing, typography } from '@/theme/tokens';
 import {
@@ -52,6 +53,7 @@ export default function CommitmentPactScreen() {
 
   const [isHolding, setIsHolding] = useState(false);
   const [committed, setCommitted] = useState(false);
+  const [commitBurstKey, setCommitBurstKey] = useState<number | null>(null);
 
   const holdProgress = useSharedValue(0);
   const completedRef = useRef(false);
@@ -90,6 +92,16 @@ export default function CommitmentPactScreen() {
     router.replace('/(onboarding)/aha');
   };
 
+  useEffect(() => {
+    if (commitBurstKey === null) return;
+    const timeout = setTimeout(() => {
+      setCommitBurstKey((current) =>
+        current === commitBurstKey ? null : current
+      );
+    }, 1600);
+    return () => clearTimeout(timeout);
+  }, [commitBurstKey]);
+
   const handleCommitComplete = () => {
     if (completedRef.current) return;
     completedRef.current = true;
@@ -97,6 +109,7 @@ export default function CommitmentPactScreen() {
     holdProgress.set(1);
     setIsHolding(false);
     setCommitted(true);
+    setCommitBurstKey(Date.now());
     triggerSuccessHaptic();
     setFocusProfileCommittedAt(new Date().toISOString());
 
@@ -154,6 +167,17 @@ export default function CommitmentPactScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+      {commitBurstKey !== null ? (
+        <View pointerEvents="none" style={styles.commitBurstOverlay}>
+          <TactileLottie
+            key={commitBurstKey}
+            preset="acorn-celebrate"
+            size={168}
+            hideWhenReducedMotion
+            onFinish={() => setCommitBurstKey(null)}
+          />
+        </View>
+      ) : null}
       <View style={[styles.topBar, { paddingHorizontal: horizontalPadding }]}>
         <View style={styles.topBarInner}>
           <Pressable
@@ -198,9 +222,15 @@ export default function CommitmentPactScreen() {
             </Text>
           </View>
 
-          <View style={styles.pactCard}>
-            {COMMITMENT_PROMISES.map((promise) => (
-              <View key={promise} style={styles.promiseRow}>
+          <View style={[styles.pactCard, committed ? styles.pactCardCommitted : null]}>
+            {COMMITMENT_PROMISES.map((promise, index) => (
+              <View
+                key={promise}
+                style={[
+                  styles.promiseRow,
+                  index > 0 ? styles.promiseRowDivider : null,
+                ]}
+              >
                 <View style={styles.checkBadge}>
                   <Check size={14} color={colors.textOnSage} strokeWidth={2.35} />
                 </View>
@@ -269,6 +299,14 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.canvas,
   },
+  commitBurstOverlay: {
+    position: 'absolute',
+    top: 72,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    zIndex: 20,
+  },
   topBar: {
     paddingTop: spacing.sm,
     paddingBottom: spacing.xs,
@@ -287,6 +325,8 @@ const styles = StyleSheet.create({
     height: layout.minTouchTarget,
     borderRadius: radii.pill,
     backgroundColor: colors.surfaceSand,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -329,16 +369,25 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfacePaper,
     borderColor: colors.borderLinen,
     borderWidth: 1,
-    borderRadius: radii.sheet,
+    borderRadius: radii.composer,
     borderCurve: 'continuous',
     padding: spacing.gutter,
-    gap: spacing.base,
+    gap: spacing.sm + 2,
     boxShadow: shadows.elevated,
+  },
+  pactCardCommitted: {
+    borderColor: colors.sageAccent,
+    borderWidth: 1.5,
   },
   promiseRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: spacing.md,
+  },
+  promiseRowDivider: {
+    borderTopWidth: 1,
+    borderTopColor: colors.borderLinen,
+    paddingTop: spacing.sm + 2,
   },
   checkBadge: {
     width: 24,
@@ -375,6 +424,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     justifyContent: 'center',
     alignItems: 'center',
+    boxShadow: shadows.elevated,
   },
   holdButtonFill: {
     position: 'absolute',

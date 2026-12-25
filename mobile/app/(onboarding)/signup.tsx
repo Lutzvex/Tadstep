@@ -164,6 +164,8 @@ const styles = StyleSheet.create({
     height: layout.minTouchTarget,
     borderRadius: radii.pill,
     backgroundColor: colors.surfaceSand,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },

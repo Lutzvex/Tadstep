@@ -22,7 +22,7 @@ import {
   syncScheduledReminders,
 } from '@/services/notifications';
 import { useCompanionStore } from '@/store/useCompanionStore';
-import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
+import { colors, layout, radii, shadows, spacing, typography } from '@/theme/tokens';
 import {
   triggerLightHaptic,
   triggerSelectionHaptic,
@@ -152,13 +152,13 @@ export default function SetupPermissionsScreen() {
             </Text>
           </View>
 
-          <View style={styles.card}>
+          <View style={[styles.card, remindersActive ? styles.cardActive : null]}>
             <View style={styles.cardTopRow}>
               <View style={styles.cardTitleGroup}>
                 <View style={styles.iconCircle}>
                   <Bell size={18} color={colors.sageCta} strokeWidth={1.9} />
                 </View>
-                <Text style={typography.cardTitle}>Gentle Reminders</Text>
+                <Text style={typography.sectionTitle}>Gentle Reminders</Text>
               </View>
 
               <View
@@ -317,10 +317,15 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfacePaper,
     borderColor: colors.borderLinen,
     borderWidth: 1,
-    borderRadius: radii.card,
+    borderRadius: radii.composer,
     borderCurve: 'continuous',
     padding: spacing.gutter,
     gap: spacing.md,
+    boxShadow: shadows.elevated,
+  },
+  cardActive: {
+    borderColor: colors.sageAccent,
+    borderWidth: 1.5,
   },
   cardTopRow: {
     flexDirection: 'row',
@@ -390,7 +395,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceSand,
     borderColor: colors.sageAccent,
     borderWidth: 1,
-    borderRadius: radii.card,
+    borderRadius: radii.input,
     borderCurve: 'continuous',
     padding: spacing.md,
   },
@@ -404,7 +409,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceSand,
     borderColor: colors.borderLinen,
     borderWidth: 1,
-    borderRadius: radii.card,
+    borderRadius: radii.input,
     borderCurve: 'continuous',
     padding: spacing.md,
     gap: spacing.sm,
@@ -437,12 +442,13 @@ const styles = StyleSheet.create({
     paddingTop: spacing.xs,
   },
   primaryButton: {
-    minHeight: 52,
+    minHeight: 54,
     borderRadius: radii.pill,
     backgroundColor: colors.sageCta,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.lg,
+    boxShadow: shadows.elevated,
   },
   primaryButtonPressed: {
     backgroundColor: colors.sageCtaPressed,

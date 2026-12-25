@@ -971,7 +971,7 @@ export default function TasksTabScreen() {
               <>
                 <View style={styles.sectionBlock}>
                   <View style={styles.sectionHeaderRow}>
-                    <Text style={typography.cardTitle}>Today's Top 3</Text>
+                    <Text style={typography.sectionTitle}>Today&apos;s Top 3</Text>
                     <Text style={typography.caption}>
                       {pendingTop3.length} of {TOP_3_CAP}
                     </Text>
@@ -999,7 +999,7 @@ export default function TasksTabScreen() {
 
                 <View style={styles.sectionBlock}>
                   <View style={styles.sectionHeaderRow}>
-                    <Text style={typography.cardTitle}>Brain Dump</Text>
+                    <Text style={typography.sectionTitle}>Brain Dump</Text>
                     <Text style={typography.caption}>
                       {pendingBrainDump.length}{' '}
                       {pendingBrainDump.length === 1 ? 'item' : 'items'}
@@ -1024,7 +1024,7 @@ export default function TasksTabScreen() {
             {!isLoading && !loadError && doneTasks.length > 0 ? (
               <View style={styles.sectionBlock}>
                 <View style={styles.sectionHeaderRow}>
-                  <Text style={typography.cardTitle}>Done</Text>
+                  <Text style={typography.sectionTitle}>Done</Text>
                   <Text style={typography.caption}>{doneTasks.length}</Text>
                 </View>
 
@@ -1081,7 +1081,7 @@ export default function TasksTabScreen() {
           />
           <View style={styles.modalSheet}>
             <View style={styles.modalHeader}>
-              <Text style={typography.cardTitle}>Task Templates</Text>
+              <Text style={styles.modalTitle}>Task Templates</Text>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Close templates"
@@ -1262,7 +1262,7 @@ export default function TasksTabScreen() {
           />
           <View style={styles.modalSheet}>
             <View style={styles.modalHeader}>
-              <Text style={typography.cardTitle}>Guided Routines</Text>
+              <Text style={styles.modalTitle}>Guided Routines</Text>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Close guided routines"
@@ -1394,8 +1394,6 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     ...typography.screenTitle,
-    fontSize: 22,
-    lineHeight: 28,
   },
   topBarActions: {
     flexDirection: 'row',
@@ -1406,9 +1404,9 @@ const styles = StyleSheet.create({
     minHeight: 44,
     paddingHorizontal: spacing.md,
     borderRadius: radii.pill,
-    backgroundColor: colors.surfacePaper,
-    borderColor: colors.sageCta,
-    borderWidth: 1.5,
+    backgroundColor: colors.surfaceSand,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -1416,7 +1414,7 @@ const styles = StyleSheet.create({
   templatesPillText: {
     ...typography.caption,
     fontSize: 13,
-    color: colors.sageCta,
+    color: colors.textEspresso,
   },
   capPill: {
     minHeight: 36,
@@ -1436,7 +1434,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     alignItems: 'center',
     paddingTop: spacing.sm,
-    paddingBottom: spacing.xl,
+    paddingBottom: spacing.xxl,
   },
   contentColumn: {
     width: '100%',
@@ -1448,7 +1446,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
-    backgroundColor: colors.surfacePaper,
+    backgroundColor: colors.mascotStage,
     borderColor: colors.sageAccent,
     borderWidth: 1.5,
     borderRadius: radii.card,
@@ -1474,17 +1472,18 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfacePaper,
     borderColor: colors.borderLinen,
     borderWidth: 1,
-    borderRadius: radii.card,
+    borderRadius: radii.composer,
     borderCurve: 'continuous',
-    padding: spacing.md,
+    padding: spacing.gutter,
     gap: spacing.md,
+    boxShadow: shadows.elevated,
   },
   captureInputShell: {
-    minHeight: 52,
+    minHeight: 54,
     backgroundColor: colors.canvas,
     borderColor: colors.borderLinen,
     borderWidth: 1.5,
-    borderRadius: radii.card,
+    borderRadius: radii.input,
     borderCurve: 'continuous',
     paddingLeft: spacing.base,
     paddingRight: 6,
@@ -1494,6 +1493,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   captureInputFocused: {
+    backgroundColor: colors.surfacePaper,
     borderColor: colors.sageCta,
   },
   captureInput: {
@@ -1570,7 +1570,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceSand,
     borderColor: colors.borderLinen,
     borderWidth: 1,
-    borderRadius: radii.card,
+    borderRadius: radii.input,
     borderCurve: 'continuous',
     padding: spacing.base,
   },
@@ -1584,11 +1584,11 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   rouletteButton: {
-    minHeight: 52,
+    minHeight: 50,
     borderRadius: radii.pill,
-    backgroundColor: colors.surfacePaper,
-    borderColor: colors.sageCta,
-    borderWidth: 1.5,
+    backgroundColor: colors.surfaceSand,
+    borderColor: colors.sageAccent,
+    borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1597,10 +1597,10 @@ const styles = StyleSheet.create({
   },
   rouletteButtonText: {
     ...typography.button,
-    color: colors.sageCta,
+    color: colors.textEspresso,
   },
   rouletteCard: {
-    backgroundColor: colors.surfacePaper,
+    backgroundColor: colors.mascotStage,
     borderColor: colors.sageAccent,
     borderWidth: 1.5,
     borderRadius: radii.card,
@@ -1608,17 +1608,15 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     alignItems: 'center',
     gap: spacing.sm,
-    boxShadow: shadows.elevated,
   },
   decisionCard: {
-    backgroundColor: colors.surfacePaper,
+    backgroundColor: colors.mascotStage,
     borderColor: colors.sageAccent,
     borderWidth: 1.5,
     borderRadius: radii.card,
     borderCurve: 'continuous',
     padding: spacing.gutter,
     gap: spacing.sm,
-    boxShadow: shadows.elevated,
   },
   decisionHeader: {
     flexDirection: 'row',
@@ -1658,7 +1656,7 @@ const styles = StyleSheet.create({
   decisionSecondaryButton: {
     minHeight: layout.minTouchTarget,
     borderRadius: radii.pill,
-    backgroundColor: colors.surfaceSand,
+    backgroundColor: colors.surfacePaper,
     borderColor: colors.borderLinen,
     borderWidth: 1,
     alignItems: 'center',
@@ -1671,7 +1669,7 @@ const styles = StyleSheet.create({
     color: colors.textEspresso,
   },
   stateCard: {
-    backgroundColor: colors.surfacePaper,
+    backgroundColor: colors.mascotStage,
     borderColor: colors.borderLinen,
     borderWidth: 1,
     borderRadius: radii.sheet,
@@ -1696,7 +1694,7 @@ const styles = StyleSheet.create({
     minHeight: layout.minTouchTarget,
     paddingHorizontal: spacing.lg,
     borderRadius: radii.pill,
-    backgroundColor: colors.surfaceSand,
+    backgroundColor: colors.surfacePaper,
     borderColor: colors.borderLinen,
     borderWidth: 1,
     flexDirection: 'row',
@@ -1708,18 +1706,19 @@ const styles = StyleSheet.create({
     color: colors.textEspresso,
   },
   sectionBlock: {
-    gap: spacing.md,
+    gap: spacing.sm + 2,
   },
   sectionHeaderRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'baseline',
     justifyContent: 'space-between',
+    paddingHorizontal: spacing.xs,
   },
   softPlaceholderCard: {
     backgroundColor: colors.surfaceSand,
     borderColor: colors.borderLinen,
     borderWidth: 1,
-    borderRadius: radii.card,
+    borderRadius: radii.input,
     borderCurve: 'continuous',
     padding: spacing.base,
   },
@@ -1727,15 +1726,16 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   taskCard: {
-    backgroundColor: colors.surfacePaper,
+    backgroundColor: colors.surfaceSand,
     borderColor: colors.borderLinen,
     borderWidth: 1,
-    borderRadius: radii.card,
+    borderRadius: radii.input,
     borderCurve: 'continuous',
     padding: spacing.base,
     gap: spacing.md,
   },
   taskCardTop3: {
+    backgroundColor: colors.mascotStage,
     borderColor: colors.sageAccent,
     borderWidth: 1.5,
   },
@@ -1756,9 +1756,9 @@ const styles = StyleSheet.create({
     width: 26,
     height: 26,
     borderRadius: radii.pill,
-    borderColor: colors.borderLinen,
+    borderColor: colors.sageAccent,
     borderWidth: 1.5,
-    backgroundColor: colors.surfaceSand,
+    backgroundColor: colors.canvas,
   },
   checkCircleDone: {
     width: 26,
@@ -1772,6 +1772,7 @@ const styles = StyleSheet.create({
   },
   taskTitleCol: {
     flex: 1,
+    minWidth: 0,
     gap: spacing.xs + 2,
   },
   taskTitle: {
@@ -1783,7 +1784,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   energyTag: {
-    backgroundColor: colors.surfaceSand,
+    backgroundColor: colors.canvas,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
     borderRadius: radii.pill,
     paddingHorizontal: spacing.sm + 2,
     paddingVertical: 3,
@@ -1826,7 +1829,9 @@ const styles = StyleSheet.create({
     minHeight: 44,
     paddingHorizontal: spacing.md,
     borderRadius: radii.pill,
-    backgroundColor: colors.surfaceSand,
+    backgroundColor: colors.surfacePaper,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1836,7 +1841,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
     paddingHorizontal: spacing.md,
     borderRadius: radii.pill,
-    backgroundColor: colors.surfacePaper,
+    backgroundColor: colors.canvas,
     borderColor: colors.borderLinen,
     borderWidth: 1,
     flexDirection: 'row',
@@ -1851,10 +1856,10 @@ const styles = StyleSheet.create({
   },
   doneRow: {
     minHeight: 56,
-    backgroundColor: colors.surfacePaper,
+    backgroundColor: colors.surfaceSand,
     borderColor: colors.borderLinen,
     borderWidth: 1,
-    borderRadius: radii.card,
+    borderRadius: radii.input,
     borderCurve: 'continuous',
     paddingHorizontal: spacing.base,
     paddingVertical: spacing.sm,
@@ -1881,7 +1886,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: layout.screenGutter,
   },
   modalBackdrop: {
-    backgroundColor: 'rgba(46, 38, 32, 0.36)',
+    backgroundColor: 'rgba(46, 38, 32, 0.40)',
   },
   modalSheet: {
     width: '100%',
@@ -1901,6 +1906,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  modalTitle: {
+    ...typography.sectionTitle,
+    fontSize: 20,
+    lineHeight: 26,
   },
   modalCloseButton: {
     width: layout.minTouchTarget,
@@ -1944,7 +1954,7 @@ const styles = StyleSheet.create({
   segmentPill: {
     minHeight: 44,
     borderRadius: radii.pill,
-    backgroundColor: colors.canvas,
+    backgroundColor: colors.surfaceSand,
     borderColor: colors.borderLinen,
     borderWidth: 1,
     paddingHorizontal: spacing.base,
@@ -1952,17 +1962,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   segmentPillActive: {
-    backgroundColor: colors.surfaceSand,
+    backgroundColor: colors.sageCta,
     borderColor: colors.sageCta,
-    borderWidth: 1.5,
   },
   segmentPillText: {
     ...typography.caption,
     fontSize: 13,
-    color: colors.textCocoa,
+    color: colors.textEspresso,
   },
   segmentPillTextActive: {
-    color: colors.textEspresso,
+    color: colors.textOnSage,
   },
   templateListScroll: {
     flexShrink: 1,
@@ -1972,10 +1981,10 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.sm,
   },
   templateCard: {
-    backgroundColor: colors.canvas,
+    backgroundColor: colors.surfaceSand,
     borderColor: colors.borderLinen,
     borderWidth: 1,
-    borderRadius: radii.card,
+    borderRadius: radii.input,
     borderCurve: 'continuous',
     padding: spacing.base,
     gap: spacing.xs + 2,
@@ -1987,9 +1996,9 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   templateTitle: {
-    ...typography.cardTitle,
-    fontSize: 15,
-    lineHeight: 21,
+    ...typography.sectionTitle,
+    fontSize: 16,
+    lineHeight: 22,
     flex: 1,
     color: colors.textEspresso,
   },

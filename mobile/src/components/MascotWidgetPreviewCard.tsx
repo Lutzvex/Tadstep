@@ -68,7 +68,7 @@ export function MascotWidgetPreviewCard({
   return (
     <View style={styles.card}>
       <View style={styles.headerBlock}>
-        <Text style={typography.cardTitle}>Home Screen Desk Buddy</Text>
+        <Text style={typography.sectionTitle}>Home Screen Desk Buddy</Text>
         <Text style={styles.bodyText}>
           Keep {safeName} visible right on your {platformLabel} Home Screen for a 1-tap start
           whenever focus feels far away.
@@ -141,7 +141,7 @@ export function MascotWidgetPreviewCard({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: colors.surfacePaper,
+    backgroundColor: colors.surfaceSand,
     borderColor: colors.borderLinen,
     borderWidth: 1,
     borderRadius: radii.card,
@@ -162,7 +162,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.canvas,
     borderColor: colors.borderLinen,
     borderWidth: 1,
-    borderRadius: radii.card,
+    borderRadius: radii.input,
     borderCurve: 'continuous',
     padding: spacing.md,
     flexDirection: 'row',
@@ -214,7 +214,7 @@ const styles = StyleSheet.create({
   guideToggle: {
     minHeight: layout.minTouchTarget,
     borderRadius: radii.pill,
-    backgroundColor: colors.surfaceSand,
+    backgroundColor: colors.surfacePaper,
     borderColor: colors.borderLinen,
     borderWidth: 1,
     paddingHorizontal: spacing.base,

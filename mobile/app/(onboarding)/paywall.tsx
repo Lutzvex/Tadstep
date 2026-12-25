@@ -271,91 +271,96 @@ export default function OnboardingPaywallScreen() {
             })}
           </View>
 
-          <View style={styles.unlockCard}>
-            <Text style={styles.cardSectionTitle}>What you unlock</Text>
-            <View style={styles.unlockList}>
-              {UNLOCK_ITEMS.map((item) => (
-                <View key={item} style={styles.unlockRow}>
-                  <View style={styles.unlockCheck}>
-                    <Check size={13} color={colors.textOnSage} strokeWidth={2.4} />
+          <View style={styles.sectionBlock}>
+            <Text style={styles.sectionHeading}>What you unlock</Text>
+            <View style={styles.unlockCard}>
+              <View style={styles.unlockList}>
+                {UNLOCK_ITEMS.map((item) => (
+                  <View key={item} style={styles.unlockRow}>
+                    <View style={styles.unlockCheck}>
+                      <Check size={13} color={colors.textOnSage} strokeWidth={2.4} />
+                    </View>
+                    <Text style={styles.unlockText}>{item}</Text>
                   </View>
-                  <Text style={styles.unlockText}>{item}</Text>
-                </View>
-              ))}
+                ))}
+              </View>
             </View>
           </View>
 
-          <View style={styles.planList}>
-            <Pressable
-              accessibilityRole="radio"
-              accessibilityLabel="Annual plan, 29.99 per year, best value, save 50 percent, 14-day free trial"
-              accessibilityState={{ checked: selectedPlan === 'annual' }}
-              onPress={() => handleSelectPlan('annual')}
-              style={({ pressed }) => [
-                styles.planCard,
-                selectedPlan === 'annual' ? styles.planCardSelected : null,
-                pressed ? styles.planCardPressed : null,
-              ]}
-            >
-              <View style={styles.planTopRow}>
-                <View style={styles.planTitleWrap}>
-                  <Text style={typography.cardTitle}>Annual</Text>
-                  <View style={styles.bestValueBadge}>
-                    <Text style={styles.bestValueText} maxFontSizeMultiplier={1.2}>
-                      Best value · Save 50%
-                    </Text>
+          <View style={styles.sectionBlock}>
+            <Text style={styles.sectionHeading}>Choose your plan</Text>
+            <View style={styles.planList}>
+              <Pressable
+                accessibilityRole="radio"
+                accessibilityLabel="Annual plan, 29.99 per year, best value, save 50 percent, 14-day free trial"
+                accessibilityState={{ checked: selectedPlan === 'annual' }}
+                onPress={() => handleSelectPlan('annual')}
+                style={({ pressed }) => [
+                  styles.planCard,
+                  selectedPlan === 'annual' ? styles.planCardSelected : null,
+                  pressed ? styles.planCardPressed : null,
+                ]}
+              >
+                <View style={styles.planTopRow}>
+                  <View style={styles.planTitleWrap}>
+                    <Text style={typography.cardTitle}>Annual</Text>
+                    <View style={styles.bestValueBadge}>
+                      <Text style={styles.bestValueText} maxFontSizeMultiplier={1.2}>
+                        Best value · Save 50%
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View
+                    style={[
+                      styles.radioRing,
+                      selectedPlan === 'annual' ? styles.radioRingSelected : null,
+                    ]}
+                  >
+                    {selectedPlan === 'annual' ? (
+                      <Check size={14} color={colors.textOnSage} strokeWidth={2.25} />
+                    ) : null}
                   </View>
                 </View>
 
-                <View
-                  style={[
-                    styles.radioRing,
-                    selectedPlan === 'annual' ? styles.radioRingSelected : null,
-                  ]}
-                >
-                  {selectedPlan === 'annual' ? (
-                    <Check size={14} color={colors.textOnSage} strokeWidth={2.25} />
-                  ) : null}
+                <Text style={styles.planPrice}>$29.99/yr</Text>
+                <Text style={typography.caption}>
+                  ~$2.50/mo, less than a cup of coffee · 14-day free trial
+                </Text>
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="radio"
+                accessibilityLabel="Monthly plan, 4.99 per month, 14-day free trial"
+                accessibilityState={{ checked: selectedPlan === 'monthly' }}
+                onPress={() => handleSelectPlan('monthly')}
+                style={({ pressed }) => [
+                  styles.planCard,
+                  selectedPlan === 'monthly' ? styles.planCardSelected : null,
+                  pressed ? styles.planCardPressed : null,
+                ]}
+              >
+                <View style={styles.planTopRow}>
+                  <Text style={typography.cardTitle}>Monthly</Text>
+
+                  <View
+                    style={[
+                      styles.radioRing,
+                      selectedPlan === 'monthly' ? styles.radioRingSelected : null,
+                    ]}
+                  >
+                    {selectedPlan === 'monthly' ? (
+                      <Check size={14} color={colors.textOnSage} strokeWidth={2.25} />
+                    ) : null}
+                  </View>
                 </View>
-              </View>
 
-              <Text style={styles.planPrice}>$29.99/yr</Text>
-              <Text style={typography.caption}>
-                ~$2.50/mo, less than a cup of coffee · 14-day free trial
-              </Text>
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="radio"
-              accessibilityLabel="Monthly plan, 4.99 per month, 14-day free trial"
-              accessibilityState={{ checked: selectedPlan === 'monthly' }}
-              onPress={() => handleSelectPlan('monthly')}
-              style={({ pressed }) => [
-                styles.planCard,
-                selectedPlan === 'monthly' ? styles.planCardSelected : null,
-                pressed ? styles.planCardPressed : null,
-              ]}
-            >
-              <View style={styles.planTopRow}>
-                <Text style={typography.cardTitle}>Monthly</Text>
-
-                <View
-                  style={[
-                    styles.radioRing,
-                    selectedPlan === 'monthly' ? styles.radioRingSelected : null,
-                  ]}
-                >
-                  {selectedPlan === 'monthly' ? (
-                    <Check size={14} color={colors.textOnSage} strokeWidth={2.25} />
-                  ) : null}
-                </View>
-              </View>
-
-              <Text style={styles.planPrice}>$4.99/mo</Text>
-              <Text style={typography.caption}>
-                Flexible month-to-month · 14-day free trial
-              </Text>
-            </Pressable>
+                <Text style={styles.planPrice}>$4.99/mo</Text>
+                <Text style={typography.caption}>
+                  Flexible month-to-month · 14-day free trial
+                </Text>
+              </Pressable>
+            </View>
           </View>
 
           {statusMessage ? (
@@ -471,6 +476,8 @@ const styles = StyleSheet.create({
     height: layout.minTouchTarget,
     borderRadius: radii.pill,
     backgroundColor: colors.surfaceSand,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -481,12 +488,12 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     alignItems: 'center',
     paddingTop: spacing.xs,
-    paddingBottom: spacing.xl,
+    paddingBottom: spacing.xxl,
   },
   contentColumn: {
     width: '100%',
     maxWidth: layout.maxContentWidth,
-    gap: spacing.base,
+    gap: spacing.lg,
   },
   heroBlock: {
     alignItems: 'center',
@@ -513,20 +520,26 @@ const styles = StyleSheet.create({
     color: colors.textCocoa,
     textAlign: 'center',
   },
+  sectionBlock: {
+    gap: spacing.sm + 2,
+  },
+  sectionHeading: {
+    ...typography.sectionTitle,
+    paddingHorizontal: spacing.xs,
+  },
   cardSectionTitle: {
-    ...typography.cardTitle,
-    fontSize: 16,
-    lineHeight: 22,
+    ...typography.sectionTitle,
     marginBottom: spacing.xs,
   },
   timelineCard: {
     backgroundColor: colors.surfacePaper,
     borderColor: colors.borderLinen,
     borderWidth: 1,
-    borderRadius: radii.card,
+    borderRadius: radii.composer,
     borderCurve: 'continuous',
-    padding: spacing.base,
+    padding: spacing.gutter,
     gap: spacing.xs,
+    boxShadow: shadows.elevated,
   },
   timelineRow: {
     flexDirection: 'row',
@@ -582,12 +595,12 @@ const styles = StyleSheet.create({
     color: colors.textCocoa,
   },
   unlockCard: {
-    backgroundColor: colors.surfacePaper,
+    backgroundColor: colors.surfaceSand,
     borderColor: colors.borderLinen,
     borderWidth: 1,
     borderRadius: radii.card,
     borderCurve: 'continuous',
-    padding: spacing.base,
+    padding: spacing.base + 2,
     gap: spacing.sm,
   },
   unlockList: {
@@ -618,18 +631,18 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   planCard: {
-    backgroundColor: colors.surfacePaper,
+    backgroundColor: colors.surfaceSand,
     borderColor: colors.borderLinen,
     borderWidth: 1,
     borderRadius: radii.card,
     borderCurve: 'continuous',
-    padding: spacing.base,
+    padding: spacing.base + 2,
     gap: spacing.xs,
   },
   planCardSelected: {
-    borderColor: colors.sageAccent,
+    backgroundColor: colors.mascotStage,
+    borderColor: colors.sageCta,
     borderWidth: 2,
-    boxShadow: shadows.elevated,
   },
   planCardPressed: {
     opacity: 0.86,
@@ -662,7 +675,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     borderColor: colors.borderLinen,
     borderWidth: 1.5,
-    backgroundColor: colors.surfaceSand,
+    backgroundColor: colors.canvas,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -674,12 +687,13 @@ const styles = StyleSheet.create({
     ...typography.screenTitle,
     fontSize: 22,
     lineHeight: 28,
+    fontVariant: ['tabular-nums'],
   },
   statusNoticeCard: {
     backgroundColor: colors.surfaceSand,
     borderColor: colors.borderLinen,
     borderWidth: 1,
-    borderRadius: radii.card,
+    borderRadius: radii.input,
     borderCurve: 'continuous',
     padding: spacing.md,
   },
@@ -703,12 +717,13 @@ const styles = StyleSheet.create({
     gap: spacing.xs + 2,
   },
   primaryButton: {
-    minHeight: 52,
+    minHeight: 54,
     borderRadius: radii.pill,
     backgroundColor: colors.sageCta,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.lg,
+    boxShadow: shadows.elevated,
   },
   primaryButtonPressed: {
     backgroundColor: colors.sageCtaPressed,

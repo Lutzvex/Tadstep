@@ -19,7 +19,7 @@ import {
   verifySignupOtpAndCreateAccount,
 } from '@/services/auth';
 import { type AuthUser, useCompanionStore } from '@/store/useCompanionStore';
-import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
+import { colors, layout, radii, shadows, spacing, typography } from '@/theme/tokens';
 import {
   triggerLightHaptic,
   triggerSelectionHaptic,
@@ -223,282 +223,282 @@ export function SignUpFlow({
     <View style={[styles.contentColumn, isModal ? styles.modalContentColumn : null]}>
       {headerContent}
 
-      {stage === 'details' ? (
-        <View style={[styles.formBlock, isModal ? styles.modalFormBlock : null]}>
-          <View style={styles.fieldBlock}>
-            <Text style={styles.fieldLabel}>Email Address</Text>
-            <TextInput
-              accessibilityLabel="Email Address"
-              value={email}
-              onChangeText={(text) => {
-                setEmail(text);
-                if (notice) setNotice(null);
-              }}
-              onFocus={() => setFocusedField('email')}
-              onBlur={() => setFocusedField(null)}
-              onSubmitEditing={() => fullNameRef.current?.focus()}
-              placeholder="you@example.com"
-              placeholderTextColor={colors.textCocoa}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoComplete="email"
-              textContentType="emailAddress"
-              returnKeyType="next"
-              editable={!isBusy}
-              style={[
-                styles.input,
-                isModal ? styles.modalInputSurface : null,
-                focusedField === 'email' ? styles.inputFocused : null,
-              ]}
-            />
-          </View>
-
-          <View style={styles.fieldBlock}>
-            <Text style={styles.fieldLabel}>Full Name or Username</Text>
-            <TextInput
-              ref={fullNameRef}
-              accessibilityLabel="Full Name or Username"
-              value={fullName}
-              onChangeText={(text) => {
-                setFullName(text);
-                if (notice) setNotice(null);
-              }}
-              onFocus={() => setFocusedField('fullName')}
-              onBlur={() => setFocusedField(null)}
-              onSubmitEditing={() => passwordRef.current?.focus()}
-              placeholder="Your name"
-              placeholderTextColor={colors.textCocoa}
-              autoCapitalize="words"
-              autoCorrect={false}
-              autoComplete="name"
-              textContentType="name"
-              maxLength={60}
-              returnKeyType="next"
-              editable={!isBusy}
-              style={[
-                styles.input,
-                isModal ? styles.modalInputSurface : null,
-                focusedField === 'fullName' ? styles.inputFocused : null,
-              ]}
-            />
-          </View>
-
-          <View style={styles.fieldBlock}>
-            <Text style={styles.fieldLabel}>Password</Text>
-            <View
-              style={[
-                styles.passwordShell,
-                isModal ? styles.modalInputSurface : null,
-                focusedField === 'password' ? styles.inputFocused : null,
-              ]}
-            >
+      <View style={isModal ? styles.modalFormContainer : styles.authCard}>
+        {stage === 'details' ? (
+          <View style={[styles.formBlock, isModal ? styles.modalFormBlock : null]}>
+            <View style={styles.fieldBlock}>
+              <Text style={styles.fieldLabel}>Email Address</Text>
               <TextInput
-                ref={passwordRef}
-                accessibilityLabel="Password"
-                value={password}
+                accessibilityLabel="Email Address"
+                value={email}
                 onChangeText={(text) => {
-                  setPassword(text);
+                  setEmail(text);
                   if (notice) setNotice(null);
                 }}
-                onFocus={() => setFocusedField('password')}
+                onFocus={() => setFocusedField('email')}
                 onBlur={() => setFocusedField(null)}
-                onSubmitEditing={() => confirmPasswordRef.current?.focus()}
-                placeholder="At least 8 characters"
+                onSubmitEditing={() => fullNameRef.current?.focus()}
+                placeholder="you@example.com"
                 placeholderTextColor={colors.textCocoa}
-                secureTextEntry={!showPassword}
+                keyboardType="email-address"
                 autoCapitalize="none"
                 autoCorrect={false}
-                autoComplete="new-password"
-                textContentType="newPassword"
+                autoComplete="email"
+                textContentType="emailAddress"
                 returnKeyType="next"
                 editable={!isBusy}
-                style={styles.passwordInput}
-              />
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
-                hitSlop={layout.hitSlop}
-                onPress={() => setShowPassword((prev) => !prev)}
-                style={({ pressed }) => [
-                  styles.eyeButton,
-                  pressed ? styles.pressedOpacity : null,
+                style={[
+                  styles.input,
+                  isModal ? styles.modalInputSurface : null,
+                  focusedField === 'email' ? styles.inputFocused : null,
                 ]}
-              >
-                {showPassword ? (
-                  <EyeOff size={18} color={colors.textCocoa} strokeWidth={1.75} />
-                ) : (
-                  <Eye size={18} color={colors.textCocoa} strokeWidth={1.75} />
-                )}
-              </Pressable>
+              />
             </View>
-            <Text
-              style={[
-                styles.helperText,
-                password.length >= MIN_PASSWORD_LENGTH ? styles.helperTextValid : null,
-              ]}
-            >
-              {password.length >= MIN_PASSWORD_LENGTH
-                ? 'Password length looks good.'
-                : 'Minimum 8 characters.'}
-            </Text>
-          </View>
 
-          <View style={styles.fieldBlock}>
-            <Text style={styles.fieldLabel}>Confirm Password</Text>
-            <View
-              style={[
-                styles.passwordShell,
-                isModal ? styles.modalInputSurface : null,
-                focusedField === 'confirmPassword' ? styles.inputFocused : null,
-                passwordsMismatch ? styles.inputMismatch : null,
-              ]}
-            >
+            <View style={styles.fieldBlock}>
+              <Text style={styles.fieldLabel}>Full Name or Username</Text>
               <TextInput
-                ref={confirmPasswordRef}
-                accessibilityLabel="Confirm Password"
-                value={confirmPassword}
+                ref={fullNameRef}
+                accessibilityLabel="Full Name or Username"
+                value={fullName}
                 onChangeText={(text) => {
-                  setConfirmPassword(text);
+                  setFullName(text);
                   if (notice) setNotice(null);
                 }}
-                onFocus={() => setFocusedField('confirmPassword')}
+                onFocus={() => setFocusedField('fullName')}
                 onBlur={() => setFocusedField(null)}
-                onSubmitEditing={handleSendCode}
-                placeholder="Re-enter your password"
+                onSubmitEditing={() => passwordRef.current?.focus()}
+                placeholder="Your name"
                 placeholderTextColor={colors.textCocoa}
-                secureTextEntry={!showConfirmPassword}
-                autoCapitalize="none"
+                autoCapitalize="words"
                 autoCorrect={false}
-                autoComplete="new-password"
-                textContentType="newPassword"
+                autoComplete="name"
+                textContentType="name"
+                maxLength={60}
+                returnKeyType="next"
+                editable={!isBusy}
+                style={[
+                  styles.input,
+                  isModal ? styles.modalInputSurface : null,
+                  focusedField === 'fullName' ? styles.inputFocused : null,
+                ]}
+              />
+            </View>
+
+            <View style={styles.fieldBlock}>
+              <Text style={styles.fieldLabel}>Password</Text>
+              <View
+                style={[
+                  styles.passwordShell,
+                  isModal ? styles.modalInputSurface : null,
+                  focusedField === 'password' ? styles.inputFocused : null,
+                ]}
+              >
+                <TextInput
+                  ref={passwordRef}
+                  accessibilityLabel="Password"
+                  value={password}
+                  onChangeText={(text) => {
+                    setPassword(text);
+                    if (notice) setNotice(null);
+                  }}
+                  onFocus={() => setFocusedField('password')}
+                  onBlur={() => setFocusedField(null)}
+                  onSubmitEditing={() => confirmPasswordRef.current?.focus()}
+                  placeholder="At least 8 characters"
+                  placeholderTextColor={colors.textCocoa}
+                  secureTextEntry={!showPassword}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  autoComplete="new-password"
+                  textContentType="newPassword"
+                  returnKeyType="next"
+                  editable={!isBusy}
+                  style={styles.passwordInput}
+                />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+                  hitSlop={layout.hitSlop}
+                  onPress={() => setShowPassword((prev) => !prev)}
+                  style={({ pressed }) => [
+                    styles.eyeButton,
+                    pressed ? styles.pressedOpacity : null,
+                  ]}
+                >
+                  {showPassword ? (
+                    <EyeOff size={18} color={colors.textCocoa} strokeWidth={1.75} />
+                  ) : (
+                    <Eye size={18} color={colors.textCocoa} strokeWidth={1.75} />
+                  )}
+                </Pressable>
+              </View>
+              <Text
+                style={[
+                  styles.helperText,
+                  password.length >= MIN_PASSWORD_LENGTH ? styles.helperTextValid : null,
+                ]}
+              >
+                {password.length >= MIN_PASSWORD_LENGTH
+                  ? 'Password length looks good.'
+                  : 'Minimum 8 characters.'}
+              </Text>
+            </View>
+
+            <View style={styles.fieldBlock}>
+              <Text style={styles.fieldLabel}>Confirm Password</Text>
+              <View
+                style={[
+                  styles.passwordShell,
+                  isModal ? styles.modalInputSurface : null,
+                  focusedField === 'confirmPassword' ? styles.inputFocused : null,
+                  passwordsMismatch ? styles.inputMismatch : null,
+                ]}
+              >
+                <TextInput
+                  ref={confirmPasswordRef}
+                  accessibilityLabel="Confirm Password"
+                  value={confirmPassword}
+                  onChangeText={(text) => {
+                    setConfirmPassword(text);
+                    if (notice) setNotice(null);
+                  }}
+                  onFocus={() => setFocusedField('confirmPassword')}
+                  onBlur={() => setFocusedField(null)}
+                  onSubmitEditing={handleSendCode}
+                  placeholder="Re-enter your password"
+                  placeholderTextColor={colors.textCocoa}
+                  secureTextEntry={!showConfirmPassword}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  autoComplete="new-password"
+                  textContentType="newPassword"
+                  returnKeyType="done"
+                  editable={!isBusy}
+                  style={styles.passwordInput}
+                />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'
+                  }
+                  hitSlop={layout.hitSlop}
+                  onPress={() => setShowConfirmPassword((prev) => !prev)}
+                  style={({ pressed }) => [
+                    styles.eyeButton,
+                    pressed ? styles.pressedOpacity : null,
+                  ]}
+                >
+                  {showConfirmPassword ? (
+                    <EyeOff size={18} color={colors.textCocoa} strokeWidth={1.75} />
+                  ) : (
+                    <Eye size={18} color={colors.textCocoa} strokeWidth={1.75} />
+                  )}
+                </Pressable>
+              </View>
+              {passwordsMismatch ? (
+                <Text accessibilityLiveRegion="polite" style={styles.mismatchText}>
+                  Passwords do not match yet.
+                </Text>
+              ) : null}
+            </View>
+          </View>
+        ) : (
+          <View style={[styles.formBlock, isModal ? styles.modalFormBlock : null]}>
+            <View style={styles.otpBannerCard}>
+              <Text style={styles.otpPromptTitle}>
+                Enter the 6-digit code sent to {normalizedEmail}
+              </Text>
+              <Text style={typography.caption}>
+                Check your inbox or spam folder. The code expires in 10 minutes.
+              </Text>
+            </View>
+
+            <View style={styles.fieldBlock}>
+              <Text style={styles.fieldLabel}>6-Digit Verification Code</Text>
+              <TextInput
+                ref={otpRef}
+                accessibilityLabel="6-digit verification code"
+                value={otpCode}
+                onChangeText={(text) => {
+                  const digitsOnly = text.replace(/\D/g, '').slice(0, 6);
+                  setOtpCode(digitsOnly);
+                  if (notice) setNotice(null);
+                }}
+                onFocus={() => setFocusedField('otp')}
+                onBlur={() => setFocusedField(null)}
+                onSubmitEditing={handleVerifyCode}
+                placeholder="000000"
+                placeholderTextColor={colors.textCocoa}
+                keyboardType="number-pad"
+                maxLength={6}
+                textContentType="oneTimeCode"
+                autoComplete="one-time-code"
                 returnKeyType="done"
                 editable={!isBusy}
-                style={styles.passwordInput}
+                style={[
+                  styles.otpInput,
+                  isModal ? styles.modalInputSurface : null,
+                  focusedField === 'otp' ? styles.inputFocused : null,
+                ]}
               />
+            </View>
+
+            <View style={styles.otpSecondaryRow}>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={
-                  showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'
+                  resendSecondsLeft > 0
+                    ? `Resend code available in ${resendSecondsLeft} seconds`
+                    : 'Resend verification code'
                 }
-                hitSlop={layout.hitSlop}
-                onPress={() => setShowConfirmPassword((prev) => !prev)}
+                accessibilityState={{ disabled: isBusy || isResending || resendSecondsLeft > 0 }}
+                disabled={isBusy || isResending || resendSecondsLeft > 0}
+                onPress={handleResendCode}
                 style={({ pressed }) => [
-                  styles.eyeButton,
+                  styles.otpActionLink,
                   pressed ? styles.pressedOpacity : null,
                 ]}
               >
-                {showConfirmPassword ? (
-                  <EyeOff size={18} color={colors.textCocoa} strokeWidth={1.75} />
-                ) : (
-                  <Eye size={18} color={colors.textCocoa} strokeWidth={1.75} />
-                )}
+                <Text
+                  style={[
+                    styles.otpActionText,
+                    resendSecondsLeft > 0 || isResending ? styles.otpActionTextMuted : null,
+                  ]}
+                  maxFontSizeMultiplier={1.25}
+                >
+                  {isResending
+                    ? 'Sending...'
+                    : resendSecondsLeft > 0
+                      ? `Resend code (${resendSecondsLeft}s)`
+                      : 'Resend code'}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Edit account details"
+                disabled={isBusy || isResending}
+                onPress={handleEditDetails}
+                style={({ pressed }) => [
+                  styles.otpActionLink,
+                  pressed ? styles.pressedOpacity : null,
+                ]}
+              >
+                <Text style={styles.otpActionText} maxFontSizeMultiplier={1.25}>
+                  Edit details
+                </Text>
               </Pressable>
             </View>
-            {passwordsMismatch ? (
-              <Text accessibilityLiveRegion="polite" style={styles.mismatchText}>
-                Passwords do not match yet.
-              </Text>
-            ) : null}
           </View>
-        </View>
-      ) : (
-        <View style={[styles.formBlock, isModal ? styles.modalFormBlock : null]}>
-          <View style={styles.otpBannerCard}>
-            <Text style={styles.otpPromptTitle}>
-              Enter the 6-digit code sent to {normalizedEmail}
-            </Text>
-            <Text style={typography.caption}>
-              Check your inbox or spam folder. The code expires in 10 minutes.
-            </Text>
+        )}
+
+        {notice ? (
+          <View accessibilityLiveRegion="polite" style={styles.warmNoticeCard}>
+            <Text style={styles.warmNoticeText}>{notice}</Text>
           </View>
+        ) : null}
 
-          <View style={styles.fieldBlock}>
-            <Text style={styles.fieldLabel}>6-Digit Verification Code</Text>
-            <TextInput
-              ref={otpRef}
-              accessibilityLabel="6-digit verification code"
-              value={otpCode}
-              onChangeText={(text) => {
-                const digitsOnly = text.replace(/\D/g, '').slice(0, 6);
-                setOtpCode(digitsOnly);
-                if (notice) setNotice(null);
-              }}
-              onFocus={() => setFocusedField('otp')}
-              onBlur={() => setFocusedField(null)}
-              onSubmitEditing={handleVerifyCode}
-              placeholder="000000"
-              placeholderTextColor={colors.textCocoa}
-              keyboardType="number-pad"
-              maxLength={6}
-              textContentType="oneTimeCode"
-              autoComplete="one-time-code"
-              returnKeyType="done"
-              editable={!isBusy}
-              style={[
-                styles.otpInput,
-                isModal ? styles.modalInputSurface : null,
-                focusedField === 'otp' ? styles.inputFocused : null,
-              ]}
-            />
-          </View>
-
-          <View style={styles.otpSecondaryRow}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={
-                resendSecondsLeft > 0
-                  ? `Resend code available in ${resendSecondsLeft} seconds`
-                  : 'Resend verification code'
-              }
-              accessibilityState={{ disabled: isBusy || isResending || resendSecondsLeft > 0 }}
-              disabled={isBusy || isResending || resendSecondsLeft > 0}
-              onPress={handleResendCode}
-              style={({ pressed }) => [
-                styles.otpActionLink,
-                pressed ? styles.pressedOpacity : null,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.otpActionText,
-                  resendSecondsLeft > 0 || isResending ? styles.otpActionTextMuted : null,
-                ]}
-                maxFontSizeMultiplier={1.25}
-              >
-                {isResending
-                  ? 'Sending...'
-                  : resendSecondsLeft > 0
-                    ? `Resend code (${resendSecondsLeft}s)`
-                    : 'Resend code'}
-              </Text>
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Edit account details"
-              disabled={isBusy || isResending}
-              onPress={handleEditDetails}
-              style={({ pressed }) => [
-                styles.otpActionLink,
-                pressed ? styles.pressedOpacity : null,
-              ]}
-            >
-              <Text style={styles.otpActionText} maxFontSizeMultiplier={1.25}>
-                Edit details
-              </Text>
-            </Pressable>
-          </View>
-        </View>
-      )}
-
-      {notice ? (
-        <View accessibilityLiveRegion="polite" style={styles.warmNoticeCard}>
-          <Text style={styles.warmNoticeText}>{notice}</Text>
-        </View>
-      ) : null}
-
-      <View style={styles.actionsBlock}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={primaryCtaLabel}
@@ -519,9 +519,9 @@ export function SignUpFlow({
             </Text>
           )}
         </Pressable>
-
-        {footerSlot}
       </View>
+
+      {footerSlot}
     </View>
   );
 
@@ -584,9 +584,22 @@ const styles = StyleSheet.create({
   contentColumn: {
     width: '100%',
     maxWidth: layout.maxContentWidth,
-    gap: spacing.base,
+    gap: spacing.lg,
   },
   modalContentColumn: {
+    gap: spacing.md,
+  },
+  authCard: {
+    backgroundColor: colors.surfacePaper,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    borderRadius: radii.composer,
+    borderCurve: 'continuous',
+    padding: spacing.gutter,
+    gap: spacing.base,
+    boxShadow: shadows.elevated,
+  },
+  modalFormContainer: {
     gap: spacing.md,
   },
   formBlock: {
@@ -605,10 +618,10 @@ const styles = StyleSheet.create({
   input: {
     ...typography.body,
     minHeight: 52,
-    backgroundColor: colors.surfacePaper,
+    backgroundColor: colors.canvas,
     borderColor: colors.borderLinen,
     borderWidth: 1.5,
-    borderRadius: radii.card,
+    borderRadius: radii.input,
     borderCurve: 'continuous',
     paddingHorizontal: spacing.base,
     paddingVertical: spacing.sm + 2,
@@ -620,10 +633,10 @@ const styles = StyleSheet.create({
   },
   passwordShell: {
     minHeight: 52,
-    backgroundColor: colors.surfacePaper,
+    backgroundColor: colors.canvas,
     borderColor: colors.borderLinen,
     borderWidth: 1.5,
-    borderRadius: radii.card,
+    borderRadius: radii.input,
     borderCurve: 'continuous',
     paddingLeft: spacing.base,
     paddingRight: spacing.xs,
@@ -644,6 +657,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   inputFocused: {
+    backgroundColor: colors.surfacePaper,
     borderColor: colors.sageCta,
   },
   inputMismatch: {
@@ -664,7 +678,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceSand,
     borderColor: colors.borderLinen,
     borderWidth: 1,
-    borderRadius: radii.card,
+    borderRadius: radii.input,
     borderCurve: 'continuous',
     padding: spacing.base,
     gap: spacing.xs,
@@ -683,10 +697,10 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
     textAlign: 'center',
     minHeight: 60,
-    backgroundColor: colors.surfacePaper,
+    backgroundColor: colors.canvas,
     borderColor: colors.borderLinen,
     borderWidth: 1.5,
-    borderRadius: radii.card,
+    borderRadius: radii.input,
     borderCurve: 'continuous',
     paddingHorizontal: spacing.base,
     color: colors.textEspresso,
@@ -714,7 +728,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceSand,
     borderColor: colors.borderLinen,
     borderWidth: 1,
-    borderRadius: radii.card,
+    borderRadius: radii.input,
     borderCurve: 'continuous',
     padding: spacing.base,
   },
@@ -724,12 +738,8 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     color: colors.textEspresso,
   },
-  actionsBlock: {
-    gap: spacing.sm,
-    paddingTop: spacing.xs,
-  },
   primaryButton: {
-    minHeight: 52,
+    minHeight: 54,
     borderRadius: radii.pill,
     backgroundColor: colors.sageCta,
     alignItems: 'center',

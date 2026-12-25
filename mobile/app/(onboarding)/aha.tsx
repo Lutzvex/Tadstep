@@ -34,6 +34,7 @@ import Animated, {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MascotStage, type MascotMood } from '@/components/MascotStage';
+import { TactileLottie } from '../../components/TactileLottie';
 import {
   type MicroStep,
   normalizeTaskKey,
@@ -146,6 +147,7 @@ export default function OnboardingAhaScreen() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [result, setResult] = useState<TaskBreakdownResult | null>(null);
+  const [revealBurstKey, setRevealBurstKey] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(
     voiceSupported
       ? null
@@ -308,6 +310,7 @@ export default function OnboardingAhaScreen() {
         ...resolved,
         steps: normalizedSteps,
       });
+      setRevealBurstKey(Date.now());
       setIsGenerating(false);
       triggerSuccessHaptic();
     },
@@ -401,11 +404,22 @@ export default function OnboardingAhaScreen() {
     triggerSelectionHaptic();
     stopAnyVoiceSession();
     setResult(null);
+    setRevealBurstKey(null);
     setThoughtText('');
     baseTranscriptRef.current = '';
     latestTranscriptRef.current = '';
     setNotice(null);
   };
+
+  useEffect(() => {
+    if (revealBurstKey === null) return;
+    const timeout = setTimeout(() => {
+      setRevealBurstKey((current) =>
+        current === revealBurstKey ? null : current
+      );
+    }, 1600);
+    return () => clearTimeout(timeout);
+  }, [revealBurstKey]);
 
   const handleOpenDeviceSettings = async () => {
     triggerSelectionHaptic();
@@ -483,6 +497,17 @@ export default function OnboardingAhaScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+      {revealBurstKey !== null ? (
+        <View pointerEvents="none" style={styles.revealBurstOverlay}>
+          <TactileLottie
+            key={revealBurstKey}
+            preset="acorn-celebrate"
+            size={156}
+            hideWhenReducedMotion
+            onFinish={() => setRevealBurstKey(null)}
+          />
+        </View>
+      ) : null}
       <View style={[styles.topBar, { paddingHorizontal: horizontalPadding }]}>
         <View style={styles.topBarInner}>
           <Pressable
@@ -563,12 +588,18 @@ export default function OnboardingAhaScreen() {
                       Ready in Tasks
                     </Text>
                   </View>
-                  <Text style={typography.cardTitle}>{result.taskTitle}</Text>
+                  <Text style={typography.sectionTitle}>{result.taskTitle}</Text>
                 </View>
 
                 <View style={styles.stepsList}>
                   {result.steps.map((step, index) => (
-                    <View key={step.id} style={styles.stepRow}>
+                    <View
+                      key={step.id}
+                      style={[
+                        styles.stepRow,
+                        index > 0 ? styles.stepRowDivider : null,
+                      ]}
+                    >
                       <View style={styles.stepNumCircle}>
                         <Text style={styles.stepNumText}>{index + 1}</Text>
                       </View>
@@ -858,6 +889,14 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.canvas,
   },
+  revealBurstOverlay: {
+    position: 'absolute',
+    top: 64,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    zIndex: 20,
+  },
   flex: {
     flex: 1,
   },
@@ -879,6 +918,8 @@ const styles = StyleSheet.create({
     height: layout.minTouchTarget,
     borderRadius: radii.pill,
     backgroundColor: colors.surfaceSand,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -926,7 +967,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   loadingCard: {
-    backgroundColor: colors.surfacePaper,
+    backgroundColor: colors.mascotStage,
     borderColor: colors.borderLinen,
     borderWidth: 1,
     borderRadius: radii.card,
@@ -942,17 +983,18 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   captureBlock: {
-    gap: spacing.md,
+    gap: spacing.lg,
   },
   voiceCard: {
     backgroundColor: colors.surfacePaper,
     borderColor: colors.borderLinen,
     borderWidth: 1,
-    borderRadius: radii.sheet,
+    borderRadius: radii.composer,
     borderCurve: 'continuous',
-    padding: spacing.lg,
+    padding: spacing.gutter,
     alignItems: 'center',
     gap: spacing.md,
+    boxShadow: shadows.elevated,
   },
   micStage: {
     width: 108,
@@ -991,7 +1033,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.canvas,
     borderColor: colors.borderLinen,
     borderWidth: 1,
-    borderRadius: radii.card,
+    borderRadius: radii.input,
     borderCurve: 'continuous',
     padding: spacing.md,
     gap: spacing.xs + 2,
@@ -1031,10 +1073,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfacePaper,
     borderColor: colors.borderLinen,
     borderWidth: 1,
-    borderRadius: radii.card,
+    borderRadius: radii.composer,
     borderCurve: 'continuous',
-    padding: spacing.base,
+    padding: spacing.gutter,
     gap: spacing.md,
+    boxShadow: shadows.elevated,
   },
   fieldLabel: {
     ...typography.caption,
@@ -1047,14 +1090,14 @@ const styles = StyleSheet.create({
     backgroundColor: colors.canvas,
     borderColor: colors.sageCta,
     borderWidth: 1.5,
-    borderRadius: radii.card,
+    borderRadius: radii.input,
     borderCurve: 'continuous',
     paddingHorizontal: spacing.base,
     paddingVertical: spacing.md,
     color: colors.textEspresso,
   },
   inlineSubmitButton: {
-    minHeight: 50,
+    minHeight: 54,
     borderRadius: radii.pill,
     backgroundColor: colors.sageCta,
     alignItems: 'center',
@@ -1077,13 +1120,13 @@ const styles = StyleSheet.create({
   modeToggleText: {
     ...typography.caption,
     fontSize: 14,
-    color: colors.sageCta,
+    color: colors.textEspresso,
   },
   warmNoticeCard: {
     backgroundColor: colors.surfaceSand,
     borderColor: colors.borderLinen,
     borderWidth: 1,
-    borderRadius: radii.card,
+    borderRadius: radii.input,
     borderCurve: 'continuous',
     padding: spacing.md,
     gap: spacing.sm,
@@ -1144,7 +1187,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfacePaper,
     borderColor: colors.sageAccent,
     borderWidth: 1.5,
-    borderRadius: radii.sheet,
+    borderRadius: radii.composer,
     borderCurve: 'continuous',
     padding: spacing.gutter,
     gap: spacing.md,
@@ -1169,12 +1212,18 @@ const styles = StyleSheet.create({
     color: colors.textOnTerracotta,
   },
   stepsList: {
-    gap: spacing.md,
+    gap: spacing.sm,
   },
   stepRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: spacing.md,
+    paddingTop: spacing.xs,
+  },
+  stepRowDivider: {
+    borderTopWidth: 1,
+    borderTopColor: colors.borderLinen,
+    paddingTop: spacing.md,
   },
   stepNumCircle: {
     width: 26,
@@ -1229,12 +1278,13 @@ const styles = StyleSheet.create({
     maxWidth: layout.maxContentWidth,
   },
   primaryButton: {
-    minHeight: 52,
+    minHeight: 54,
     borderRadius: radii.pill,
     backgroundColor: colors.sageCta,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.lg,
+    boxShadow: shadows.elevated,
   },
   primaryButtonPressed: {
     backgroundColor: colors.sageCtaPressed,

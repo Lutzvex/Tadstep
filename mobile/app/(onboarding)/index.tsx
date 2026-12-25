@@ -12,7 +12,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { MascotStage } from '@/components/MascotStage';
 import { TadstepLogo } from '@/components/TadstepLogo';
 import { useCompanionStore } from '@/store/useCompanionStore';
-import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
+import { colors, layout, radii, shadows, spacing, typography } from '@/theme/tokens';
 import { triggerSelectionHaptic } from '@/utils/haptics';
 
 export default function WelcomeScreen() {
@@ -180,12 +180,13 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   primaryButton: {
-    minHeight: 52,
+    minHeight: 54,
     borderRadius: radii.pill,
     backgroundColor: colors.sageCta,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.lg,
+    boxShadow: shadows.elevated,
   },
   primaryButtonPressed: {
     backgroundColor: colors.sageCtaPressed,

@@ -361,11 +361,11 @@ export function FocusCheckInFlow({
 
           {step === 1 ? (
             <View style={styles.heavinessSection}>
-              <View style={styles.heavinessStageCard}>
+              <View style={styles.heavinessHero}>
                 <MascotStage
                   mascotId={mascotId}
                   mood={currentHeaviness.mood}
-                  size="sm"
+                  size="md"
                 />
                 <View style={styles.heavinessBadge}>
                   <Text style={styles.heavinessBadgeText} maxFontSizeMultiplier={1.2}>
@@ -563,6 +563,8 @@ const styles = StyleSheet.create({
     height: layout.minTouchTarget,
     borderRadius: radii.pill,
     backgroundColor: colors.surfaceSand,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -615,10 +617,10 @@ const styles = StyleSheet.create({
   },
   optionCard: {
     minHeight: 58,
-    backgroundColor: colors.surfacePaper,
+    backgroundColor: colors.surfaceSand,
     borderColor: colors.borderLinen,
     borderWidth: 1,
-    borderRadius: radii.card,
+    borderRadius: radii.input,
     borderCurve: 'continuous',
     paddingHorizontal: spacing.base,
     paddingVertical: spacing.base,
@@ -628,8 +630,10 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   optionCardSelected: {
-    borderColor: colors.sageAccent,
+    backgroundColor: colors.surfacePaper,
+    borderColor: colors.sageCta,
     borderWidth: 2,
+    borderRadius: radii.card,
     boxShadow: shadows.elevated,
   },
   cardPressed: {
@@ -658,7 +662,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     borderColor: colors.borderLinen,
     borderWidth: 1.5,
-    backgroundColor: colors.surfaceSand,
+    backgroundColor: colors.canvas,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -667,17 +671,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.sageCta,
   },
   heavinessSection: {
-    gap: spacing.md,
+    gap: spacing.lg,
   },
-  heavinessStageCard: {
-    backgroundColor: colors.mascotStage,
-    borderColor: colors.borderLinen,
-    borderWidth: 1,
-    borderRadius: radii.sheet,
-    borderCurve: 'continuous',
-    padding: spacing.base,
+  heavinessHero: {
     alignItems: 'center',
     gap: spacing.sm,
+    paddingHorizontal: spacing.xs,
   },
   heavinessBadge: {
     backgroundColor: colors.terracotta,
@@ -697,15 +696,17 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     color: colors.textEspresso,
     textAlign: 'center',
+    maxWidth: 320,
   },
   scaleCard: {
     backgroundColor: colors.surfacePaper,
     borderColor: colors.borderLinen,
     borderWidth: 1,
-    borderRadius: radii.card,
+    borderRadius: radii.composer,
     borderCurve: 'continuous',
-    padding: spacing.base,
+    padding: spacing.gutter,
     gap: spacing.sm + 2,
+    boxShadow: shadows.elevated,
   },
   scaleRow: {
     flexDirection: 'row',
@@ -722,8 +723,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   scalePillFilled: {
-    backgroundColor: '#E5EFE8',
+    backgroundColor: colors.mascotStage,
     borderColor: colors.sageAccent,
+    borderWidth: 1.5,
   },
   scalePillSelected: {
     backgroundColor: colors.sageCta,
@@ -752,7 +754,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceSand,
     borderColor: colors.borderLinen,
     borderWidth: 1,
-    borderRadius: radii.card,
+    borderRadius: radii.input,
     borderCurve: 'continuous',
     padding: spacing.base,
   },
@@ -773,12 +775,13 @@ const styles = StyleSheet.create({
     maxWidth: layout.maxContentWidth,
   },
   primaryButton: {
-    minHeight: 52,
+    minHeight: 54,
     borderRadius: radii.pill,
     backgroundColor: colors.sageCta,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.lg,
+    boxShadow: shadows.elevated,
   },
   primaryButtonPressed: {
     backgroundColor: colors.sageCtaPressed,
