@@ -61,6 +61,10 @@ export function HomeCoachMarks({ visible, onDismiss }: HomeCoachMarksProps) {
     setStepIndex((prev) => Math.min(COACH_STEPS.length - 1, prev + 1));
   };
 
+  if (!visible) {
+    return null;
+  }
+
   return (
     <Modal
       transparent

@@ -1,5 +1,8 @@
 project_id = "tadstep"
 
+[functions.break-down-task]
+verify_jwt = false
+
 [functions.send-signup-otp]
 verify_jwt = false
 

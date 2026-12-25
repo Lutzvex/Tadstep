@@ -27,6 +27,7 @@ export interface ResolveTaskBreakdownParams {
   task: string;
   mascotId?: MascotId;
   mascotName?: string;
+  preferLiveAi?: boolean;
 }
 
 interface EdgeFunctionStep {
@@ -58,9 +59,58 @@ const VALID_CATEGORIES: readonly TaskCategory[] = [
   'errands',
 ];
 
-const EDGE_TIMEOUT_MS = 8000;
+const EDGE_TIMEOUT_MS = 12000;
 
 const HEURISTIC_BUCKETS: readonly HeuristicBucket[] = [
+  {
+    id: 'overwhelm',
+    category: 'self-care',
+    keywords: [
+      'overwhelmed',
+      'overwhelm',
+      'stuck',
+      'anxious',
+      'anxiety',
+      'stressed',
+      'stress',
+      'tired',
+      'exhausted',
+      'burnout',
+      'burned',
+      'scattered',
+      'foggy',
+      'frozen',
+      'procrastinating',
+      'procrastinate',
+      'everything',
+      'nothing',
+      'heavy',
+      'focus',
+      'motivation',
+    ],
+    opener: (name) =>
+      `When everything feels loud, tiny physical steps quiet the room. ${name} is right beside you.`,
+    steps: () => [
+      {
+        id: 'overwhelm-1',
+        label:
+          'Take one slow sip of water and drop your shoulders away from your ears.',
+        estimatedMinutes: 1,
+      },
+      {
+        id: 'overwhelm-2',
+        label:
+          'Write down the single thing weighing on you most in one short line on paper or a note.',
+        estimatedMinutes: 2,
+      },
+      {
+        id: 'overwhelm-3',
+        label:
+          'Pick just the first two-minute opening move for that one item and ignore the rest for now.',
+        estimatedMinutes: 2,
+      },
+    ],
+  },
   {
     id: 'cleaning',
     category: 'home',
@@ -345,18 +395,20 @@ function buildOfflineFallback(taskTitle: string, mascotName: string): TaskBreakd
     steps: [
       {
         id: 'fallback-1',
-        label: `Move into place for "${shortTitle}" and bring out only the single item needed to start.`,
+        label:
+          'Sit where you want to start and bring out only the single item, app, or tab you need first.',
         estimatedMinutes: 2,
       },
       {
         id: 'fallback-2',
-        label: `Spend two calm minutes on the smallest visible piece of "${shortTitle}" with full permission to stop after.`,
+        label:
+          'Spend two calm minutes on the smallest visible opening piece, with full permission to stop after.',
         estimatedMinutes: 2,
       },
       {
         id: 'fallback-3',
         label:
-          'Take a quick breath and choose either one more tiny step or a clean pause.',
+          'Take one slow breath and choose either one more tiny step or a guilt-free pause.',
         estimatedMinutes: 2,
       },
     ],
@@ -430,10 +482,13 @@ async function fetchEdgeBreakdown(
 ): Promise<TaskBreakdownResult | null> {
   const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim();
   const supabaseKey =
-    process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() ||
-    process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY?.trim();
+    process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY?.trim() ||
+    process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim();
 
   if (!supabaseUrl || !supabaseKey) {
+    if (__DEV__) {
+      console.warn('[Tadstep AI] Missing EXPO_PUBLIC_SUPABASE_URL or EXPO_PUBLIC_SUPABASE_ANON_KEY.');
+    }
     return null;
   }
 
@@ -458,12 +513,19 @@ async function fetchEdgeBreakdown(
     });
 
     if (!response.ok) {
+      if (__DEV__) {
+        console.warn(`[Tadstep AI] break-down-task returned HTTP ${response.status}.`);
+      }
       return null;
     }
 
     const data = (await response.json()) as EdgeFunctionResponse;
     return parseEdgeResponse(data, taskTitle, mascotName);
-  } catch {
+  } catch (error) {
+    if (__DEV__) {
+      const reason = error instanceof Error ? error.name : 'network';
+      console.warn(`[Tadstep AI] break-down-task unavailable (${reason}).`);
+    }
     return null;
   } finally {
     clearTimeout(timeout);
@@ -500,6 +562,18 @@ export async function resolveTaskBreakdown(
     // Continue to preset, remote, or fallback if SQLite is temporarily unavailable.
   }
 
+  if (params.preferLiveAi) {
+    const aiResult = await fetchEdgeBreakdown(cleanTask, mascotId, mascotName);
+    if (aiResult) {
+      upsertCachedTaskBreakdown({
+        rawTask: cleanTask,
+        steps: aiResult.steps,
+        source: 'ai',
+      }).catch(() => {});
+      return aiResult;
+    }
+  }
+
   if (defaultMatch) {
     return {
       taskTitle: cleanTask,
@@ -510,14 +584,16 @@ export async function resolveTaskBreakdown(
     };
   }
 
-  const aiResult = await fetchEdgeBreakdown(cleanTask, mascotId, mascotName);
-  if (aiResult) {
-    upsertCachedTaskBreakdown({
-      rawTask: cleanTask,
-      steps: aiResult.steps,
-      source: 'ai',
-    }).catch(() => {});
-    return aiResult;
+  if (!params.preferLiveAi) {
+    const aiResult = await fetchEdgeBreakdown(cleanTask, mascotId, mascotName);
+    if (aiResult) {
+      upsertCachedTaskBreakdown({
+        rawTask: cleanTask,
+        steps: aiResult.steps,
+        source: 'ai',
+      }).catch(() => {});
+      return aiResult;
+    }
   }
 
   return buildOfflineFallback(cleanTask, mascotName);

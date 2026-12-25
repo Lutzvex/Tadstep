@@ -1,4 +1,4 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useIsFocused } from 'expo-router';
 import {
   Check,
   ChevronRight,
@@ -116,6 +116,7 @@ const PETTING_LINES: readonly string[] = [
 
 export default function FocusTabScreen() {
   const { width, height } = useWindowDimensions();
+  const isFocused = useIsFocused();
   const reducedMotion = useEffectiveReducedMotion();
   const { isPro: isProEntitlement, refresh: refreshProStatus } = useProStatus();
 
@@ -163,6 +164,7 @@ export default function FocusTabScreen() {
   const [pendingTasks, setPendingTasks] = useState<TaskRecord[]>([]);
   const [pickerNotice, setPickerNotice] = useState<string | null>(null);
   const [emptyNudge, setEmptyNudge] = useState<string | null>(null);
+  const [coachMarksReady, setCoachMarksReady] = useState(false);
 
   const petLineIndexRef = useRef(0);
   const quickWinIndexRef = useRef(0);
@@ -470,6 +472,25 @@ export default function FocusTabScreen() {
     taskInput.trim().toLowerCase() === suggestedQuickWin.toLowerCase();
   const showWelcomeBack =
     welcomeBackDaysAway >= 3 && welcomeBackDismissedDate !== todayKey;
+  const shouldShowCoachMarks =
+    hasCompletedOnboarding && !hasSeenHomeGuide && !showWelcomeBack;
+
+  // Delay the one-time Quick Tour modal until Focus Home is focused and transitions finish.
+  useEffect(() => {
+    if (!isFocused || !shouldShowCoachMarks) {
+      setCoachMarksReady(false);
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      setCoachMarksReady(true);
+    }, 350);
+
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [isFocused, shouldShowCoachMarks]);
+
   const showEnergyCard = !checkedEnergyToday || energyExpanded;
   const bond = getBondProgress(bondXp);
   const todayGoals =
@@ -486,8 +507,7 @@ export default function FocusTabScreen() {
     Number(todayGoals.checkedIn) +
     Number(todayGoals.warmedUpOrRoutine) +
     Number(todayGoals.focused);
-  const showCoachMarks =
-    hasCompletedOnboarding && !hasSeenHomeGuide && !showWelcomeBack;
+  const showCoachMarks = shouldShowCoachMarks && coachMarksReady;
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
@@ -721,10 +741,11 @@ export default function FocusTabScreen() {
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Open 1-Min Warm-Up"
+                  hitSlop={8}
                   onPress={handleOpenWarmUp}
                   style={({ pressed }) => [
                     styles.warmUpCompactPill,
-                    pressed ? styles.pillPressed : null,
+                    pressed ? styles.warmUpPressed : null,
                   ]}
                 >
                   <Sparkles size={14} color={colors.sageCta} strokeWidth={2} />
@@ -736,26 +757,28 @@ export default function FocusTabScreen() {
             ) : (
               <View style={styles.tinyGoalsCard}>
                 <View style={styles.tinyGoalsHeader}>
-                  <Text style={styles.rhythmTitle}>Today&apos;s 3 Tiny Goals</Text>
-                  <View style={styles.tinyGoalsHeaderRight}>
+                  <View style={styles.tinyGoalsTitleGroup}>
+                    <Text style={styles.rhythmTitle}>Today&apos;s 3 Tiny Goals</Text>
                     <Text style={styles.tinyGoalsCount} maxFontSizeMultiplier={1.2}>
                       {completedTinyGoals}/3
                     </Text>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Start 1-Min Warm-Up"
-                      onPress={handleOpenWarmUp}
-                      style={({ pressed }) => [
-                        styles.warmUpCompactPill,
-                        pressed ? styles.pillPressed : null,
-                      ]}
-                    >
-                      <Sparkles size={13} color={colors.sageCta} strokeWidth={2} />
-                      <Text style={styles.warmUpCompactText} maxFontSizeMultiplier={1.15}>
-                        1-Min Warm-Up
-                      </Text>
-                    </Pressable>
                   </View>
+
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Start 1-Min Warm-Up"
+                    hitSlop={8}
+                    onPress={handleOpenWarmUp}
+                    style={({ pressed }) => [
+                      styles.warmUpCompactPill,
+                      pressed ? styles.warmUpPressed : null,
+                    ]}
+                  >
+                    <Sparkles size={13} color={colors.sageCta} strokeWidth={2} />
+                    <Text style={styles.warmUpCompactText} maxFontSizeMultiplier={1.15}>
+                      1-Min Warm-Up
+                    </Text>
+                  </Pressable>
                 </View>
 
                 {(
@@ -776,29 +799,53 @@ export default function FocusTabScreen() {
                       done: todayGoals.focused,
                     },
                   ] as const
-                ).map((goal) => (
-                  <View key={goal.id} style={styles.tinyGoalRow}>
-                    <View
-                      style={[
-                        styles.tinyGoalDot,
-                        goal.done ? styles.tinyGoalDotDone : null,
+                ).map((goal) =>
+                  goal.id === 'warmedUpOrRoutine' && !goal.done ? (
+                    <Pressable
+                      key={goal.id}
+                      accessibilityRole="button"
+                      accessibilityLabel="Try a 1-min warm-up or routine"
+                      hitSlop={8}
+                      onPress={handleOpenWarmUp}
+                      style={({ pressed }) => [
+                        styles.tinyGoalActionRow,
+                        pressed ? styles.warmUpPressed : null,
                       ]}
                     >
-                      {goal.done ? (
-                        <Check size={12} color={colors.textOnSage} strokeWidth={2.5} />
-                      ) : null}
+                      <View style={styles.tinyGoalDot} />
+                      <Text numberOfLines={1} style={styles.tinyGoalLabel}>
+                        {goal.label}
+                      </Text>
+                      <ChevronRight
+                        size={15}
+                        color={colors.sageCta}
+                        strokeWidth={2}
+                      />
+                    </Pressable>
+                  ) : (
+                    <View key={goal.id} style={styles.tinyGoalRow}>
+                      <View
+                        style={[
+                          styles.tinyGoalDot,
+                          goal.done ? styles.tinyGoalDotDone : null,
+                        ]}
+                      >
+                        {goal.done ? (
+                          <Check size={12} color={colors.textOnSage} strokeWidth={2.5} />
+                        ) : null}
+                      </View>
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          styles.tinyGoalLabel,
+                          goal.done ? styles.tinyGoalLabelDone : null,
+                        ]}
+                      >
+                        {goal.label}
+                      </Text>
                     </View>
-                    <Text
-                      numberOfLines={1}
-                      style={[
-                        styles.tinyGoalLabel,
-                        goal.done ? styles.tinyGoalLabelDone : null,
-                      ]}
-                    >
-                      {goal.label}
-                    </Text>
-                  </View>
-                ))}
+                  )
+                )}
               </View>
             )}
 
@@ -1430,10 +1477,14 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.sm,
   },
-  tinyGoalsHeaderRight: {
+  tinyGoalsTitleGroup: {
+    flex: 1,
+    flexShrink: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    flexWrap: 'wrap',
+    gap: spacing.xs + 2,
   },
   tinyGoalsCount: {
     ...typography.caption,
@@ -1442,6 +1493,7 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   warmUpCompactPill: {
+    flexShrink: 0,
     minHeight: 44,
     paddingHorizontal: spacing.md,
     borderRadius: radii.pill,
@@ -1453,6 +1505,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 5,
   },
+  warmUpPressed: {
+    opacity: 0.75,
+  },
   warmUpCompactText: {
     ...typography.caption,
     fontSize: 12,
@@ -1462,6 +1517,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm + 2,
+  },
+  tinyGoalActionRow: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm + 2,
+    borderRadius: radii.card,
   },
   tinyGoalDot: {
     width: 20,
@@ -1497,7 +1559,9 @@ const styles = StyleSheet.create({
   },
   tinyGoalsDonePill: {
     flex: 1,
-    minHeight: 40,
+    flexShrink: 1,
+    minWidth: 0,
+    minHeight: 44,
     paddingHorizontal: spacing.md,
     borderRadius: radii.pill,
     backgroundColor: colors.sageCta,

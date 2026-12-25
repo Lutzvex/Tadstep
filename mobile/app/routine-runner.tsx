@@ -52,6 +52,7 @@ import {
 import { useEffectiveReducedMotion } from '@/utils/motion';
 
 type RunnerPhase = 'preview' | 'running' | 'complete';
+type RoutineCompletionOutcome = 'all_skipped' | 'short_complete' | 'full_complete';
 
 const RING_SIZE = 208;
 const RING_STROKE = 7;
@@ -59,6 +60,8 @@ const RING_RADIUS = (RING_SIZE - RING_STROKE) / 2;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 const ONE_MINUTE_MS = 60 * 1000;
 const ROUTINE_COMPLETION_ACORNS = 15;
+const ROUTINE_FULL_BOND_XP = 15;
+const ROUTINE_SHORT_BOND_XP = 5;
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
@@ -109,9 +112,13 @@ export default function RoutineRunnerScreen() {
   const [isPaused, setIsPaused] = useState(false);
   const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
 
+  const [summaryOutcome, setSummaryOutcome] =
+    useState<RoutineCompletionOutcome>('all_skipped');
   const [summaryCompletedSteps, setSummaryCompletedSteps] = useState(0);
+  const [summaryTotalSteps, setSummaryTotalSteps] = useState(0);
   const [summaryMinutes, setSummaryMinutes] = useState(0);
   const [summaryAcorns, setSummaryAcorns] = useState(0);
+  const [summaryBondXp, setSummaryBondXp] = useState(0);
   const [summaryHarmonyBonus, setSummaryHarmonyBonus] = useState(false);
 
   const activeStepsRef = useRef<ResolvedRoutineStep[]>([]);
@@ -122,7 +129,7 @@ export default function RoutineRunnerScreen() {
   const isPausedRef = useRef(false);
   const phaseRef = useRef<RunnerPhase>('preview');
   const completedStepsCountRef = useRef(0);
-  const actualElapsedSecondsRef = useRef(0);
+  const actualElapsedMsRef = useRef(0);
   const routineStartedAtIsoRef = useRef<string>(new Date().toISOString());
   const routineSessionIdRef = useRef<string>(`routine-${Date.now()}`);
   const hasFinalizedRef = useRef(false);
@@ -142,8 +149,7 @@ export default function RoutineRunnerScreen() {
     setPhase('complete');
 
     const completedSteps = completedStepsCountRef.current;
-    const totalElapsedSeconds = actualElapsedSecondsRef.current;
-    const actualMinutes = Math.floor(totalElapsedSeconds / 60);
+    const totalElapsedSeconds = Math.floor(actualElapsedMsRef.current / 1000);
     const totalStepsPlanned = activeStepsRef.current.length;
     const plannedMinutes = Math.max(
       1,
@@ -151,23 +157,44 @@ export default function RoutineRunnerScreen() {
     );
 
     setSummaryCompletedSteps(completedSteps);
-    setSummaryMinutes(actualMinutes);
+    setSummaryTotalSteps(totalStepsPlanned);
 
-    // Only award +15 Acorns, +20 Bond XP, and log to Weekly Rhythm when at least 1 step was completed.
+    // Case A: All steps skipped -> zero Acorns, zero Bond XP, no Tiny Goal.
     if (completedSteps <= 0) {
+      setSummaryOutcome('all_skipped');
+      setSummaryMinutes(0);
       setSummaryAcorns(0);
+      setSummaryBondXp(0);
       setSummaryHarmonyBonus(false);
       triggerLightHaptic();
       return;
     }
 
+    // Case B: Completed >= 1 step in under 60s -> preserve 1-minute Acorn rule, still grant +5 Bond XP and Tiny Goal.
+    if (totalElapsedSeconds < 60) {
+      setSummaryOutcome('short_complete');
+      setSummaryMinutes(0);
+      setSummaryAcorns(0);
+      setSummaryBondXp(ROUTINE_SHORT_BOND_XP);
+      triggerLightHaptic();
+      addBondXp(ROUTINE_SHORT_BOND_XP);
+      const { harmonyBonusAwarded } = markDailyGoal('warmedUpOrRoutine');
+      setSummaryHarmonyBonus(harmonyBonusAwarded);
+      return;
+    }
+
+    // Case C: Completed >= 1 step with >= 60s elapsed -> full celebration (+15 Acorns, +15 Bond XP, Weekly Rhythm).
+    const actualMinutes = Math.max(1, Math.round(totalElapsedSeconds / 60));
+    setSummaryOutcome('full_complete');
+    setSummaryMinutes(actualMinutes);
     setSummaryAcorns(ROUTINE_COMPLETION_ACORNS);
+    setSummaryBondXp(ROUTINE_FULL_BOND_XP);
     triggerSuccessHaptic();
     recordRoutineCompletion({
       focusedMinutes: actualMinutes,
       bonusAcorns: ROUTINE_COMPLETION_ACORNS,
     });
-    addBondXp(20);
+    addBondXp(ROUTINE_FULL_BOND_XP);
     const { harmonyBonusAwarded } = markDailyGoal('warmedUpOrRoutine');
     setSummaryHarmonyBonus(harmonyBonusAwarded);
 
@@ -233,7 +260,7 @@ export default function RoutineRunnerScreen() {
 
       if (mode === 'completed') {
         const elapsedMs = Math.max(0, totalMs - currentRemainingMs);
-        actualElapsedSecondsRef.current += Math.round(elapsedMs / 1000);
+        actualElapsedMsRef.current += elapsedMs;
         completedStepsCountRef.current += 1;
         triggerSuccessHaptic();
       } else {
@@ -379,7 +406,7 @@ export default function RoutineRunnerScreen() {
     const snapshot = previewEnabledSteps.map((step) => ({ ...step }));
     activeStepsRef.current = snapshot;
     completedStepsCountRef.current = 0;
-    actualElapsedSecondsRef.current = 0;
+    actualElapsedMsRef.current = 0;
     hasFinalizedRef.current = false;
     routineStartedAtIsoRef.current = new Date().toISOString();
     routineSessionIdRef.current = `routine-${Date.now()}`;
@@ -644,7 +671,8 @@ export default function RoutineRunnerScreen() {
   }
 
   if (phase === 'complete') {
-    const earnedReward = summaryCompletedSteps > 0;
+    const isFullCelebration = summaryOutcome === 'full_complete';
+    const isShortComplete = summaryOutcome === 'short_complete';
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
         <ScrollView
@@ -661,15 +689,21 @@ export default function RoutineRunnerScreen() {
             <View style={styles.completeHeroCard}>
               <MascotStage
                 mascotId={mascotId}
-                mood={earnedReward ? 'celebrating' : 'idle'}
+                mood={isFullCelebration ? 'celebrating' : 'idle'}
                 size="md"
               />
 
-              {earnedReward ? (
+              {isFullCelebration ? (
                 <View style={styles.rewardBadge}>
                   <AcornIcon size={17} color={colors.textOnTerracotta} />
                   <Text style={styles.rewardBadgeText} maxFontSizeMultiplier={1.2}>
-                    +{summaryAcorns} Acorns · +20 Bond XP
+                    +{summaryAcorns} Acorns · +{summaryBondXp} Bond XP
+                  </Text>
+                </View>
+              ) : isShortComplete ? (
+                <View style={styles.shortRewardBadge}>
+                  <Text style={styles.shortRewardBadgeText} maxFontSizeMultiplier={1.2}>
+                    +{summaryBondXp} Bond XP · Tiny Goal complete
                   </Text>
                 </View>
               ) : null}
@@ -681,19 +715,21 @@ export default function RoutineRunnerScreen() {
               ) : null}
 
               <Text style={[typography.display, styles.centeredText]}>
-                {earnedReward
+                {isFullCelebration
                   ? `${routine.title} complete`
-                  : 'Routine wrapped up'}
+                  : isShortComplete
+                    ? 'Showing up still counts!'
+                    : 'Routine wrapped up'}
               </Text>
 
               <Text style={styles.completeCopy}>
-                {earnedReward
-                  ? `You completed ${summaryCompletedSteps} ${
-                      summaryCompletedSteps === 1 ? 'step' : 'steps'
-                    } (${summaryMinutes} focused ${
+                {isFullCelebration
+                  ? `You completed ${summaryCompletedSteps} of ${summaryTotalSteps} steps (${summaryMinutes} focused ${
                       summaryMinutes === 1 ? 'minute' : 'minutes'
                     }) beside ${safeName}. Added to your Weekly Rhythm.`
-                  : 'No steps were logged this round, and that is okay. Restart anytime when your energy feels ready.'}
+                  : isShortComplete
+                    ? `Completed ${summaryCompletedSteps} of ${summaryTotalSteps} steps. Stay with a routine for at least 1 minute next time to earn +15 Acorns.`
+                    : 'No steps were logged this round, and that is okay.'}
               </Text>
             </View>
           </View>
@@ -1278,6 +1314,19 @@ const styles = StyleSheet.create({
     ...typography.caption,
     fontSize: 14,
     color: colors.textOnTerracotta,
+  },
+  shortRewardBadge: {
+    backgroundColor: colors.surfaceSand,
+    borderColor: colors.sageAccent,
+    borderWidth: 1,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+  },
+  shortRewardBadgeText: {
+    ...typography.caption,
+    fontSize: 13,
+    color: colors.sageCta,
   },
   harmonyBonusLine: {
     ...typography.caption,

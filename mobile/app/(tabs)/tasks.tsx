@@ -733,7 +733,7 @@ export default function TasksTabScreen() {
                   onFocus={() => setInputFocused(true)}
                   onBlur={() => setInputFocused(false)}
                   onSubmitEditing={handleQuickCapture}
-                  placeholder="Drop a thought into Brain Dump..."
+                  placeholder="Drop a thought..."
                   placeholderTextColor={colors.textCocoa}
                   returnKeyType="done"
                   maxLength={120}

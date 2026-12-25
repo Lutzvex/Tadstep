@@ -75,10 +75,8 @@ const INITIAL_PERMISSION: VoicePermissionStatus = {
   status: 'undetermined',
 };
 
-function ensureThreeSteps(steps: MicroStep[], taskTitle: string): MicroStep[] {
+function ensureThreeSteps(steps: MicroStep[]): MicroStep[] {
   const trimmed = steps.slice(0, 3);
-  const safeTitle =
-    taskTitle.length > 42 ? `${taskTitle.slice(0, 39).trim()}...` : taskTitle;
 
   if (trimmed.length >= 3) {
     return trimmed;
@@ -88,14 +86,14 @@ function ensureThreeSteps(steps: MicroStep[], taskTitle: string): MicroStep[] {
   if (padded.length === 0) {
     padded.push({
       id: 'aha-1',
-      label: `Bring out only the single item needed to start "${safeTitle}".`,
+      label: 'Bring out only the single item or tab needed to begin right now.',
       estimatedMinutes: 2,
     });
   }
   if (padded.length === 1) {
     padded.push({
       id: 'aha-2',
-      label: `Spend two calm minutes on the smallest visible piece of "${safeTitle}".`,
+      label: 'Spend two calm minutes on the smallest visible piece, with full permission to stop.',
       estimatedMinutes: 2,
     });
   }
@@ -300,11 +298,12 @@ export default function OnboardingAhaScreen() {
         task: trimmed,
         mascotId,
         mascotName: safeName,
+        preferLiveAi: true,
       });
 
       if (isClosingRef.current) return;
 
-      const normalizedSteps = ensureThreeSteps(resolved.steps, resolved.taskTitle);
+      const normalizedSteps = ensureThreeSteps(resolved.steps);
       setResult({
         ...resolved,
         steps: normalizedSteps,
@@ -384,6 +383,18 @@ export default function OnboardingAhaScreen() {
     baseTranscriptRef.current = starter;
     latestTranscriptRef.current = starter;
     void handleGenerateSteps(starter);
+  };
+
+  const handleClearVoiceTranscript = () => {
+    triggerSelectionHaptic();
+    if (isListening) {
+      abortVoiceListening();
+      setIsListening(false);
+    }
+    setThoughtText('');
+    baseTranscriptRef.current = '';
+    latestTranscriptRef.current = '';
+    setNotice(null);
   };
 
   const handleTryAnother = () => {
@@ -625,7 +636,26 @@ export default function OnboardingAhaScreen() {
 
                     {thoughtText.trim().length > 0 ? (
                       <View style={styles.transcriptPreview}>
-                        <Text style={styles.transcriptLabel}>Captured thought</Text>
+                        <View style={styles.transcriptHeaderRow}>
+                          <Text style={styles.transcriptLabel}>Captured thought</Text>
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel="Clear captured thought"
+                            hitSlop={8}
+                            onPress={handleClearVoiceTranscript}
+                            style={({ pressed }) => [
+                              styles.clearTranscriptButton,
+                              pressed ? styles.pressedOpacity : null,
+                            ]}
+                          >
+                            <Text
+                              style={styles.clearTranscriptText}
+                              maxFontSizeMultiplier={1.2}
+                            >
+                              Clear
+                            </Text>
+                          </Pressable>
+                        </View>
                         <Text style={styles.transcriptValue}>{thoughtText}</Text>
                       </View>
                     ) : null}
@@ -663,7 +693,7 @@ export default function OnboardingAhaScreen() {
                       placeholder="Example: Answer my inbox or clear my desk"
                       placeholderTextColor={colors.textCocoa}
                       multiline
-                      maxLength={140}
+                      maxLength={240}
                       returnKeyType="done"
                       blurOnSubmit
                       style={styles.textInput}
@@ -964,11 +994,32 @@ const styles = StyleSheet.create({
     borderRadius: radii.card,
     borderCurve: 'continuous',
     padding: spacing.md,
-    gap: 4,
+    gap: spacing.xs + 2,
+  },
+  transcriptHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
   },
   transcriptLabel: {
     ...typography.caption,
     color: colors.sageCta,
+  },
+  clearTranscriptButton: {
+    minHeight: 36,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfaceSand,
+    borderColor: colors.borderLinen,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  clearTranscriptText: {
+    ...typography.caption,
+    fontSize: 13,
+    color: colors.textEspresso,
   },
   transcriptValue: {
     ...typography.body,

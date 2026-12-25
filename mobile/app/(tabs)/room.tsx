@@ -21,7 +21,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AcornIcon } from '@/components/AcornIcon';
 import { MascotStage, type MascotMood } from '@/components/MascotStage';
@@ -157,6 +157,7 @@ function renderDecorIcon(icon: DecorIconKey, color: string, size = 20) {
 
 export default function CozyRoomTabScreen() {
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const reducedMotion = useEffectiveReducedMotion();
   const params = useLocalSearchParams<{
     fromSession?: string;
@@ -329,7 +330,10 @@ export default function CozyRoomTabScreen() {
       </View>
 
       <ScrollView
+        style={styles.scrollView}
         contentInsetAdjustmentBehavior="automatic"
+        showsVerticalScrollIndicator={false}
+        overScrollMode="never"
         contentContainerStyle={[
           styles.scrollContent,
           { paddingHorizontal: horizontalPadding },
@@ -560,7 +564,15 @@ export default function CozyRoomTabScreen() {
         </View>
       </ScrollView>
 
-      <View style={[styles.footer, { paddingHorizontal: horizontalPadding }]}>
+      <View
+        style={[
+          styles.footer,
+          {
+            paddingHorizontal: horizontalPadding,
+            paddingBottom: Math.max(spacing.base, insets.bottom),
+          },
+        ]}
+      >
         <View style={styles.footerInner}>
           <Pressable
             accessibilityRole="button"
@@ -647,11 +659,15 @@ const styles = StyleSheet.create({
   pressedOpacity: {
     opacity: 0.82,
   },
+  scrollView: {
+    flex: 1,
+    overflow: 'hidden',
+  },
   scrollContent: {
     flexGrow: 1,
     alignItems: 'center',
     paddingTop: spacing.md,
-    paddingBottom: spacing.xl,
+    paddingBottom: spacing.xxl + spacing.xl,
   },
   contentColumn: {
     width: '100%',
@@ -912,6 +928,7 @@ const styles = StyleSheet.create({
     color: colors.textCocoa,
   },
   footer: {
+    zIndex: 2,
     paddingTop: spacing.md,
     paddingBottom: spacing.base,
     backgroundColor: colors.canvas,
